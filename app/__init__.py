@@ -44,7 +44,7 @@ def create_app(config=None):
     db.init_app(app)
 
     from . import models  # noqa: F401  (register models before create_all)
-    from . import services
+    from . import i18n, services
     from .routes import bp
 
     with app.app_context():
@@ -72,10 +72,12 @@ def create_app(config=None):
         APP_VERSION=APP_VERSION,
         SLOTS=models.SLOTS, SLOT_LABEL=models.SLOT_LABEL,
         UNITS=models.UNITS, UNIT_LABEL=models.UNIT_LABEL,
-        DAY_SHORT=services.DAY_SHORT, PERIODS=services.PERIODS,
+        PERIODS=services.PERIODS,
         setting=services.get_setting,
         totals_of=services.recipe_totals, kcal_of=services.entry_kcal,
         photo_url=services.photo_url, hue_of=services.hue_of, macro_split=services.macro_split,
+        _=i18n._, LANGS=i18n.LANGS, lang=i18n.current_lang,
+        day_short=lambda i: i18n.DAY_SHORT[i18n.current_lang()][i],
     )
 
     @app.context_processor
@@ -113,6 +115,9 @@ def _migrate():
     from sqlalchemy import text
 
     tables = {row[0] for row in db.session.execute(text("SELECT name FROM sqlite_master WHERE type = 'table'"))}
+    user_cols = {row[1] for row in db.session.execute(text("PRAGMA table_info(users)"))}
+    if "language" not in user_cols:
+        db.session.execute(text("ALTER TABLE users ADD COLUMN language VARCHAR NOT NULL DEFAULT 'ru'"))
     # Per-person servings were dropped in favour of one portions number per
     # entry: fold what people had into that number, then remove the table.
     if "meal_servings" in tables:

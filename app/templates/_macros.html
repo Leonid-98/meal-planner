@@ -33,9 +33,9 @@
 {% macro macros_panel(totals, cls="") -%}
 {%- set per = totals.per_portion %}{% set split = macro_split(per) -%}
 <div class="mp {{ cls }}">
-  <div class="mp-head"><span class="mp-title">На порцию</span><span class="kcal">{{ per.kcal|num }}{% if not totals.complete %} ≈{% endif %} <span class="muted xs">ккал</span></span></div>
+  <div class="mp-head"><span class="mp-title">{{ _("На порцию") }}</span><span class="kcal">{{ per.kcal|num }}{% if not totals.complete %} ≈{% endif %} <span class="muted xs">{{ _("ккал") }}</span></span></div>
   <div class="mbar"><i class="mc" style="width: {{ split.carbs }}%"></i><i class="mf" style="width: {{ split.fat }}%"></i><i class="mpr" style="width: {{ split.protein }}%"></i></div>
-  <div class="mp-legend"><span><i class="mdot mc">У</i>{{ per.carbs|g1 }} г</span><span><i class="mdot mf">Ж</i>{{ per.fat|g1 }} г</span><span><i class="mdot mpr">Б</i>{{ per.protein|g1 }} г</span></div>
+  <div class="mp-legend"><span><i class="mdot mc">{{ _("У") }}</i>{{ per.carbs|g1 }} {{ _("г") }}</span><span><i class="mdot mf">{{ _("Ж") }}</i>{{ per.fat|g1 }} {{ _("г") }}</span><span><i class="mdot mpr">{{ _("Б") }}</i>{{ per.protein|g1 }} {{ _("г") }}</span></div>
 </div>
 {%- endmacro %}
 
@@ -44,17 +44,17 @@
    href="{{ here }}?dlg=entry&entry={{ entry.id }}">
   <span class="name">{% if entry.is_leftover %}{{ icon("leftover") }}{% endif %}{{ entry.label }}</span>
   <span class="meta"><span>×{{ entry.portions_tenths|tenths }}</span>
-    {%- if entry.is_leftover %}<span>с {{ entry.parent.date|dshort }}</span>{% endif %}
+    {%- if entry.is_leftover %}<span>{{ _("с") }} {{ entry.parent.date|dshort }}</span>{% endif %}
     {%- if kcal is not none %}<span class="kcal">{{ kcal|num }}</span>{% elif not entry.recipe %}<span class="kcal">—</span>{% endif %}</span>
-  {%- if macros %}<span class="meta">Б {{ macros.protein|g1 }} · Ж {{ macros.fat|g1 }} · У {{ macros.carbs|g1 }}</span>{% endif %}
-  {%- if entry.children %}<span class="meta">{{ icon("leftover") }}<span>на завтра → {{ SLOT_LABEL[entry.children[0].slot]|lower }}</span></span>{% endif %}
+  {%- if macros %}<span class="meta">{{ _("Б") }} {{ macros.protein|g1 }} · {{ _("Ж") }} {{ macros.fat|g1 }} · {{ _("У") }} {{ macros.carbs|g1 }}</span>{% endif %}
+  {%- if entry.children %}<span class="meta">{{ icon("leftover") }}<span>{{ _("на завтра →") }} {{ _(SLOT_LABEL[entry.children[0].slot])|lower }}</span></span>{% endif %}
 </a>
 {%- endmacro %}
 
 {% macro stepper(name, value, label, step="1", min="0") -%}
 <span class="stepper" data-stepper>
-  <button type="button" class="step" data-step="-{{ step }}" aria-label="Меньше">−</button>
+  <button type="button" class="step" data-step="-{{ step }}" aria-label="{{ _("Меньше") }}">−</button>
   <input class="stepval" name="{{ name }}" value="{{ value }}" inputmode="decimal" data-min="{{ min }}" aria-label="{{ label }}">
-  <button type="button" class="step" data-step="{{ step }}" aria-label="Больше">+</button>
+  <button type="button" class="step" data-step="{{ step }}" aria-label="{{ _("Больше") }}">+</button>
 </span>
 {%- endmacro %}

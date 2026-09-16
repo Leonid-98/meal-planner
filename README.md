@@ -6,8 +6,12 @@ eat the leftovers tomorrow), and a shopping list for a chosen period. It is
 not a calorie tracker: per-portion numbers are a reference for an external
 tracking app.
 
-The UI is in Russian on purpose (personal use); code, comments and docs are
-in English, and an English UI may follow later.
+The UI is Russian by default; each user can switch it to English in the
+personal settings (the user chip in the header). Templates keep Russian as the
+source text and `app/i18n.py` holds the English catalog, so a new string is
+added in Russian in the template and translated once in that dictionary.
+User data (recipe names, tags, store sections, the seed ingredient library)
+is not translated. Code, comments and docs are in English.
 
 Stack and deployment mirror `budget-app`: Flask + SQLite + HTMX, an image on
 GHCR, Google sign-in via oauth2-proxy in front of Caddy. The app does no

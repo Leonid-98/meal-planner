@@ -22,6 +22,7 @@ class User(db.Model):
     side = db.Column(db.String, unique=True, nullable=False)  # left / right
     theme = db.Column(db.String, nullable=False, default="system")
     accent_color = db.Column(db.String, nullable=False, default="teal")
+    language = db.Column(db.String, nullable=False, default="ru")
 
     @property
     def initial(self):

@@ -5,6 +5,7 @@ from flask import Blueprint, abort, g, redirect, render_template, request, send_
 from sqlalchemy import func
 
 from . import db, services
+from .i18n import _
 from .models import (
     SLOTS, UNITS, Ingredient, MealEntry, Recipe, RecipeIngredient, ShoppingExtra, Tag, User,
 )
@@ -253,7 +254,7 @@ def recipes():
 
 @bp.post("/recipes")
 def recipe_create():
-    name = (request.form.get("name") or "").strip() or "Новый рецепт"
+    name = (request.form.get("name") or "").strip() or _("Новый рецепт")
     recipe = Recipe(name=name, portions=max(_int(request.form.get("portions"), 2) or 2, 1))
     db.session.add(recipe)
     db.session.commit()
@@ -581,5 +582,7 @@ def prefs():
         g.user.accent_color = accent
     if theme in ("system", "light", "dark"):
         g.user.theme = theme
+    if request.form.get("language") in ("ru", "en"):
+        g.user.language = request.form["language"]
     db.session.commit()
     return ("", 204)

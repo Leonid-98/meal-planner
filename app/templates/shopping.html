@@ -1,21 +1,21 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon %}
 {% set section = "shopping" %}
-{% block title %}Меню — покупки{% endblock %}
+{% block title %}{{ _("Меню — покупки") }}{% endblock %}
 {% block content %}
 <div class="toolbar compact">
-  <nav class="seg" aria-label="Период">
-    {% for key, name in PERIODS if key != "custom" %}<a class="{% if preset == key %}on{% endif %}" href="{{ url_for('main.shopping', period=key) }}">{{ name }}</a>{% endfor %}
+  <nav class="seg" aria-label="{{ _("Период") }}">
+    {% for key, name in PERIODS if key != "custom" %}<a class="{% if preset == key %}on{% endif %}" href="{{ url_for('main.shopping', period=key) }}">{{ _(name) }}</a>{% endfor %}
   </nav>
-  <button class="icon-btn sq {% if preset == 'custom' %}on{% endif %}" type="button" data-toggle="#custom-range" aria-label="Свои даты">{{ icon("cal") }}</button>
+  <button class="icon-btn sq {% if preset == 'custom' %}on{% endif %}" type="button" data-toggle="#custom-range" aria-label="{{ _("Свои даты") }}">{{ icon("cal") }}</button>
   <span class="weeknav"><span class="current">{{ start|dnum }} – {{ end|dnum }}{% if data.total %} <span class="muted">· {{ data.done }}/{{ data.total }}</span>{% endif %}</span></span>
   <span class="spacer"></span>
-  <form method="post" action="{{ url_for('main.shopping_clear') }}"><input type="hidden" name="next" value="{{ here }}"><button class="icon-btn sq" aria-label="Убрать купленное" title="Убрать купленное">{{ icon("refresh") }}</button></form>
+  <form method="post" action="{{ url_for('main.shopping_clear') }}"><input type="hidden" name="next" value="{{ here }}"><button class="icon-btn sq" aria-label="{{ _("Убрать купленное") }}" title="{{ _("Убрать купленное") }}">{{ icon("refresh") }}</button></form>
 </div>
 <form id="custom-range" method="get" action="{{ url_for('main.shopping') }}" class="line panel {% if preset != 'custom' %}hidden{% endif %}">
   <input type="hidden" name="period" value="custom">
   <input class="in" type="date" name="from" value="{{ start.isoformat() }}"><span class="muted">—</span><input class="in" type="date" name="to" value="{{ end.isoformat() }}">
-  <button class="btn small">Показать</button>
+  <button class="btn small">{{ _("Показать") }}</button>
 </form>
 {% if data.total %}<div class="bar"><i style="width: {{ (100 * data.done / data.total)|round }}%"></i></div>{% endif %}
 
@@ -23,11 +23,11 @@
 <form method="post" action="{{ url_for('main.shopping_mark', ingredient_id=item.ingredient.id) }}" class="srow {% if item.state == 'bought' %}done{% endif %}" data-longpress>
   <input type="hidden" name="next" value="{{ here }}">
   <input type="hidden" name="valid_until" value="{{ end.isoformat() }}">
-  <button class="cb {% if item.state == 'bought' %}on{% elif item.state == 'have' %}have{% endif %}" name="state" value="{{ 'todo' if item.state != 'todo' else 'bought' }}" aria-label="Куплено">{% if item.state == 'bought' %}{{ icon("check") }}{% elif item.state == 'have' %}{{ icon("home") }}{% endif %}</button>
+  <button class="cb {% if item.state == 'bought' %}on{% elif item.state == 'have' %}have{% endif %}" name="state" value="{{ 'todo' if item.state != 'todo' else 'bought' }}" aria-label="{{ _("Куплено") }}">{% if item.state == 'bought' %}{{ icon("check") }}{% elif item.state == 'have' %}{{ icon("home") }}{% endif %}</button>
   <span class="nm {% if item.state == 'have' %}muted{% endif %}" title="{{ item.dishes|join(', ') }}">{{ item.ingredient.name }}</span>
-  {% if item.state == 'have' %}<span class="badge warn">есть дома</span>{% endif %}
+  {% if item.state == 'have' %}<span class="badge warn">{{ _("есть дома") }}</span>{% endif %}
   <span class="qty">{{ item.qty }}</span>
-  <button class="x have-btn" name="state" value="{{ 'todo' if item.state == 'have' else 'have' }}" title="Есть дома">{{ icon("home") }}</button>
+  <button class="x have-btn" name="state" value="{{ 'todo' if item.state == 'have' else 'have' }}" title="{{ _("Есть дома") }}">{{ icon("home") }}</button>
 </form>
 {% endmacro %}
 
@@ -40,25 +40,25 @@
   {% endfor %}
   {% if data.extras %}
   <section class="shop-section">
-    <div class="sec-head"><span class="grp">Своё</span></div>
+    <div class="sec-head"><span class="grp">{{ _("Своё") }}</span></div>
     {% for x in data.extras %}
     <form method="post" action="{{ url_for('main.shopping_extra_state', extra_id=x.id) }}" class="srow {% if x.state == 'bought' %}done{% endif %}">
       <input type="hidden" name="next" value="{{ here }}">
-      <button class="cb {% if x.state == 'bought' %}on{% endif %}" aria-label="Куплено">{% if x.state == 'bought' %}{{ icon("check") }}{% endif %}</button>
+      <button class="cb {% if x.state == 'bought' %}on{% endif %}" aria-label="{{ _("Куплено") }}">{% if x.state == 'bought' %}{{ icon("check") }}{% endif %}</button>
       <span class="nm">{{ x.name }}</span><span class="qty">{{ x.qty_text or '' }}</span>
-      <button class="x" formaction="{{ url_for('main.shopping_extra_delete', extra_id=x.id) }}" title="Удалить">{{ icon("trash") }}</button>
+      <button class="x" formaction="{{ url_for('main.shopping_extra_delete', extra_id=x.id) }}" title="{{ _("Удалить") }}">{{ icon("trash") }}</button>
     </form>
     {% endfor %}
   </section>
   {% endif %}
 </div>
 {% if not data.sections and not data.extras %}
-<div class="card card-pad muted">На этот период ничего готовить не запланировано.</div>
+<div class="card card-pad muted">{{ _("На этот период ничего готовить не запланировано.") }}</div>
 {% endif %}
 
 {% if data.staples %}
 <details class="staples">
-  <summary class="line muted small">{{ icon("down") }}<span>Проверить дома</span><span class="xs">{{ data.staples|map(attribute='ingredient.name')|join(', ') }}</span></summary>
+  <summary class="line muted small">{{ icon("down") }}<span>{{ _("Проверить дома") }}</span><span class="xs">{{ data.staples|map(attribute='ingredient.name')|join(', ') }}</span></summary>
   <div class="shop-section">{% for item in data.staples %}{{ mark_form(item) }}{% endfor %}</div>
 </details>
 {% endif %}
@@ -66,11 +66,11 @@
 <form method="post" action="{{ url_for('main.shopping_extra_add') }}" class="srow add-row">
   <input type="hidden" name="next" value="{{ here }}">
   <span class="cb dashed">{{ icon("plus") }}</span>
-  <input class="in grow" name="name" placeholder="Добавить строку" required>
-  <input class="in qty-in" name="qty" placeholder="кол-во">
+  <input class="in grow" name="name" placeholder="{{ _("Добавить строку") }}" required>
+  <input class="in qty-in" name="qty" placeholder="{{ _("кол-во") }}">
   <button class="btn small">{{ icon("plus") }}</button>
 </form>
 {% if data.dishes %}
-<div class="line wrap dishes"><span class="grp muted-grp">Для каких блюд</span>{% for d in data.dishes %}<span class="tagchip">{{ d }}</span>{% endfor %}</div>
+<div class="line wrap dishes"><span class="grp muted-grp">{{ _("Для каких блюд") }}</span>{% for d in data.dishes %}<span class="tagchip">{{ d }}</span>{% endfor %}</div>
 {% endif %}
 {% endblock %}

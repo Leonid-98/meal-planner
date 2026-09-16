@@ -4,24 +4,24 @@
 {% block title %}Меню — {{ recipe.name }}{% endblock %}
 {% block content %}
 <div class="toolbar">
-  <a class="back" href="{{ url_for('main.recipes') }}">{{ icon("left") }} Рецепты</a>
+  <a class="back" href="{{ url_for('main.recipes') }}">{{ icon("left") }} {{ _("Рецепты") }}</a>
   <span class="spacer"></span>
-  <a class="btn" href="{{ url_for('main.recipe_plan', recipe_id=recipe.id) }}">{{ icon("cal") }} В план</a>
-  <a class="btn" href="{{ url_for('main.recipe_edit', recipe_id=recipe.id) }}">{{ icon("edit") }} Изменить</a>
+  <a class="btn" href="{{ url_for('main.recipe_plan', recipe_id=recipe.id) }}">{{ icon("cal") }} {{ _("В план") }}</a>
+  <a class="btn" href="{{ url_for('main.recipe_edit', recipe_id=recipe.id) }}">{{ icon("edit") }} {{ _("Изменить") }}</a>
 </div>
 <div class="view-grid">
   <div class="stack">
     <div class="line">{{ avatar(recipe, "lg") }}<h1 class="h1 grow">{{ recipe.name }}</h1></div>
-    <div class="line wrap xs muted"><span class="chips">{% for t in recipe.tags %}<span class="tagchip">{{ t.name }}</span>{% endfor %}</span>{% if recipe.prep_minutes %}<span>{{ recipe.prep_minutes }} мин</span>{% endif %}<span>{{ last|since(g.today) }}</span></div>
+    <div class="line wrap xs muted"><span class="chips">{% for t in recipe.tags %}<span class="tagchip">{{ t.name }}</span>{% endfor %}</span>{% if recipe.prep_minutes %}<span>{{ recipe.prep_minutes }} {{ _("мин") }}</span>{% endif %}<span>{{ last|since(g.today) }}</span></div>
     <form method="get" class="card card-pad line" action="{{ url_for('main.recipe_view', recipe_id=recipe.id) }}">
-      <span class="grow strong">Порций</span>
+      <span class="grow strong">{{ _("Порций") }}</span>
       <span class="stepper" data-stepper data-submit><button type="button" class="step" data-step="-1">−</button><input class="stepval" name="portions" value="{{ portions }}" inputmode="numeric" data-min="1"><button type="button" class="step" data-step="1">+</button></span>
     </form>
     {% if totals.has_data %}
     <div class="card card-pad">{{ macros_panel(totals) }}</div>
     {% endif %}
     <section class="stack xs">
-      <span class="grp">Ингредиенты</span>
+      <span class="grp">{{ _("Ингредиенты") }}</span>
       <div class="checklist">
         {% for l in lines %}
         <label class="srow"><input type="checkbox" class="cb-input"><span class="cb"></span><span class="nm">{{ l.ri.ingredient.name }}</span><span class="qty strong">{{ l.qty_tenths|qty(l.ri.unit) }}</span></label>
@@ -30,7 +30,7 @@
     </section>
     {% if recipe.steps %}
     <section class="stack xs">
-      <span class="grp">Шаги</span>
+      <span class="grp">{{ _("Шаги") }}</span>
       <p class="steps">{{ recipe.steps }}</p>
     </section>
     {% endif %}

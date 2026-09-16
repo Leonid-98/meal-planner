@@ -4,30 +4,30 @@
 {% block title %}Меню — {{ label }}{% endblock %}
 {% block content %}
 <div class="toolbar compact">
-  <nav class="weeknav" aria-label="Недели">
-    <a class="icon-btn sq" href="{{ prev_url }}" aria-label="Предыдущая неделя">{{ icon("left") }}</a>
+  <nav class="weeknav" aria-label="{{ _("Недели") }}">
+    <a class="icon-btn sq" href="{{ prev_url }}" aria-label="{{ _("Предыдущая неделя") }}">{{ icon("left") }}</a>
     <span class="current">{{ label_num }}</span>
-    <a class="icon-btn sq" href="{{ next_url }}" aria-label="Следующая неделя">{{ icon("right") }}</a>
-    {% if g.today not in dates %}<a class="tagchip filter" href="{{ today_url }}">сегодня</a>{% endif %}
+    <a class="icon-btn sq" href="{{ next_url }}" aria-label="{{ _("Следующая неделя") }}">{{ icon("right") }}</a>
+    {% if g.today not in dates %}<a class="tagchip filter" href="{{ today_url }}">{{ _("сегодня") }}</a>{% endif %}
   </nav>
   <span class="spacer"></span>
-  <a class="btn" href="{{ here }}?dlg=fill">{{ icon("shuffle") }} Заполнить неделю</a>
+  <a class="btn" href="{{ here }}?dlg=fill">{{ icon("shuffle") }} {{ _("Заполнить неделю") }}</a>
 </div>
 {% set show_macros = setting("show_macros") == "1" %}
 <section class="card">
   <div class="week" style="--slots: {{ slots|length }}">
-    <div class="day labels"><div class="dayhead"></div>{% for s in slots %}<div class="slotlabel">{{ SLOT_LABEL[s] }}</div>{% endfor %}</div>
+    <div class="day labels"><div class="dayhead"></div>{% for s in slots %}<div class="slotlabel">{{ _(SLOT_LABEL[s]) }}</div>{% endfor %}</div>
     {% for d in dates %}
     <div class="day {% if d == g.today %}today{% endif %}">
-      <div class="dayhead"><a href="{{ url_for('main.day_view', iso=d.isoformat()) }}">{{ DAY_SHORT[loop.index0] }} <span class="d">{{ d.day }}{% if d == g.today %} · сегодня{% endif %}</span></a></div>
+      <div class="dayhead"><a href="{{ url_for('main.day_view', iso=d.isoformat()) }}">{{ day_short(loop.index0) }} <span class="d">{{ d.day }}{% if d == g.today %} · {{ _("сегодня") }}{% endif %}</span></a></div>
       {% for s in slots %}
       <div class="cell">
-        <span class="slot-name">{{ SLOT_LABEL[s] }}</span>
+        <span class="slot-name">{{ _(SLOT_LABEL[s]) }}</span>
         {% for e in by_cell.get((d, s), []) %}
           {% set t = totals_of(e.recipe) if e.recipe else None %}
           {{ chip(e, users, here, kcal=(t.per_portion.kcal if t and t.has_data else None), macros=(t.per_portion if show_macros and t and t.has_data else None)) }}
         {% endfor %}
-        <a class="add" href="{{ here }}?dlg=pick&date={{ d.isoformat() }}&slot={{ s }}" aria-label="Добавить">{{ icon("plus") }}</a>
+        <a class="add" href="{{ here }}?dlg=pick&date={{ d.isoformat() }}&slot={{ s }}" aria-label="{{ _("Добавить") }}">{{ icon("plus") }}</a>
       </div>
       {% endfor %}
     </div>

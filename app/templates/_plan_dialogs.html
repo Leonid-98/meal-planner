@@ -1,21 +1,21 @@
 {% from "_macros.html" import icon, stepper %}
 {% if dlg == "pick" and pick %}
-<dialog class="modal wide" id="dlg-pick" aria-label="Выбор блюда">
-  <div class="dlg-head"><h2>{{ pick.date|dlong|capitalize }} · {{ SLOT_LABEL[pick.slot] }}</h2>
-    <a class="dlg-close" href="{{ here }}" aria-label="Закрыть">✕</a></div>
+<dialog class="modal wide" id="dlg-pick" aria-label="{{ _("Выбор блюда") }}">
+  <div class="dlg-head"><h2>{{ pick.date|dlong|capitalize }} · {{ _(SLOT_LABEL[pick.slot]) }}</h2>
+    <a class="dlg-close" href="{{ here }}" aria-label="{{ _("Закрыть") }}">✕</a></div>
   {% set base_q = {"dlg": "pick", "date": pick.date.isoformat(), "slot": pick.slot} %}
   {% set hx = 'hx-target="#pick-list" hx-select="#pick-list" hx-swap="outerHTML"' %}
   <div class="toolbar compact" style="padding-top: 0;">
-    <button class="icon-btn sq {% if pick.q %}on{% endif %}" type="button" data-toggle="#pick-search" aria-label="Поиск">{{ icon("search") }}</button>
-    <button class="icon-btn sq {% if pick.tag %}on{% endif %}" type="button" data-toggle="#pick-tags" aria-label="Фильтр">{{ icon("filter") }}{% if pick.tag %}<i class="dot-on"></i>{% endif %}</button>
-    <a class="icon-btn sq" href="{{ here }}?{{ base_q|urlencode }}&q={{ pick.q|urlencode }}&tag={{ pick.tag|urlencode }}&random=1" {{ hx|safe }} aria-label="Случайное блюдо" title="Случайное">{{ icon("shuffle") }}</a>
+    <button class="icon-btn sq {% if pick.q %}on{% endif %}" type="button" data-toggle="#pick-search" aria-label="{{ _("Поиск") }}">{{ icon("search") }}</button>
+    <button class="icon-btn sq {% if pick.tag %}on{% endif %}" type="button" data-toggle="#pick-tags" aria-label="{{ _("Фильтр") }}">{{ icon("filter") }}{% if pick.tag %}<i class="dot-on"></i>{% endif %}</button>
+    <a class="icon-btn sq" href="{{ here }}?{{ base_q|urlencode }}&q={{ pick.q|urlencode }}&tag={{ pick.tag|urlencode }}&random=1" {{ hx|safe }} aria-label="{{ _("Случайное блюдо") }}" title="{{ _("Случайное") }}">{{ icon("shuffle") }}</a>
     {% if pick.q %}<a class="tagchip filter on" href="{{ here }}?{{ base_q|urlencode }}&tag={{ pick.tag|urlencode }}" {{ hx|safe }}>«{{ pick.q }}» {{ icon("x") }}</a>{% endif %}
     {% if pick.tag %}<a class="tagchip filter on" href="{{ here }}?{{ base_q|urlencode }}&q={{ pick.q|urlencode }}" {{ hx|safe }}>{{ pick.tag }} {{ icon("x") }}</a>{% endif %}
   </div>
   <form id="pick-search" class="line panel {% if not pick.q %}hidden{% endif %}" method="get" action="{{ here }}" hx-get="{{ here }}" {{ hx|safe }} hx-trigger="submit, input changed delay:300ms">
     {% for k, v in base_q.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     <input type="hidden" name="tag" value="{{ pick.tag }}">
-    <input id="pick-q" class="in grow" name="q" value="{{ pick.q }}" placeholder="Найти рецепт…" autocomplete="off">
+    <input id="pick-q" class="in grow" name="q" value="{{ pick.q }}" placeholder="{{ _("Найти рецепт…") }}" autocomplete="off">
   </form>
   <div id="pick-tags" class="chips panel {% if not pick.tag %}hidden{% endif %}">
     {% for t in pick.tags %}<a class="tagchip filter {% if pick.tag == t.name %}on{% endif %}" href="{{ here }}?{{ base_q|urlencode }}&q={{ pick.q|urlencode }}&tag={{ ('' if pick.tag == t.name else t.name)|urlencode }}" {{ hx|safe }}>{{ t.name }}</a>{% endfor %}
@@ -34,57 +34,57 @@
             <span class="chips">{% for t in c.recipe.tags %}<span class="tagchip">{{ t.name }}</span>{% endfor %}</span>
           </span>
           <span class="right stack xs">
-            <span class="kcal">{% if c.totals.has_data %}{{ c.totals.per_portion.kcal|num }}{% if not c.totals.complete %} ≈{% endif %} <span class="muted xs">ккал / порц.</span>{% endif %}</span>
+            <span class="kcal">{% if c.totals.has_data %}{{ c.totals.per_portion.kcal|num }}{% if not c.totals.complete %} ≈{% endif %} <span class="muted xs">{{ _("ккал / порц.") }}</span>{% endif %}</span>
             <span class="xs muted">{{ c.last|since(g.today) }}</span>
           </span>
         </label>
         {% else %}
-        <div class="row muted">Ничего не найдено</div>
+        <div class="row muted">{{ _("Ничего не найдено") }}</div>
         {% endfor %}
       </div>
-      <div class="line"><input class="in grow" name="free_text" placeholder="Своё блюдо"></div>
+      <div class="line"><input class="in grow" name="free_text" placeholder="{{ _("Своё блюдо") }}"></div>
     </div>
     <div class="stack">
-      <div class="line"><span class="grow strong">Порций</span>{{ stepper("portions", pick.portions, "Порций", step="0.5", min="0.5") }}</div>
-      <div class="line grow-end"><button class="btn primary grow">Добавить</button></div>
+      <div class="line"><span class="grow strong">{{ _("Порций") }}</span>{{ stepper("portions", pick.portions, _("Порций"), step="0.5", min="0.5") }}</div>
+      <div class="line grow-end"><button class="btn primary grow">{{ _("Добавить") }}</button></div>
     </div>
   </form>
 </dialog>
 {% endif %}
 
 {% if dlg == "fill" and fill %}
-<dialog class="modal wide" id="dlg-fill" aria-label="Заполнить неделю">
-  <div class="dlg-head"><h2>Заполнить неделю</h2><span class="muted small">{{ label }}</span>
-    <a class="dlg-close" href="{{ here }}" aria-label="Закрыть">✕</a></div>
+<dialog class="modal wide" id="dlg-fill" aria-label="{{ _("Заполнить неделю") }}">
+  <div class="dlg-head"><h2>{{ _("Заполнить неделю") }}</h2><span class="muted small">{{ label }}</span>
+    <a class="dlg-close" href="{{ here }}" aria-label="{{ _("Закрыть") }}">✕</a></div>
   <div class="fill-grid">
     <form method="get" action="{{ here }}" class="stack" id="fill-rules">
       <input type="hidden" name="dlg" value="fill">
       <input type="hidden" name="regen" value="1">
       <div class="stack sm">
-        <label class="line"><input type="radio" name="only_empty" value="1" {% if fill.only_empty %}checked{% endif %}><span>Только пустые ячейки</span></label>
-        <label class="line"><input type="radio" name="only_empty" value="0" {% if not fill.only_empty %}checked{% endif %}><span>Заменить всё в выбранных приёмах</span></label>
+        <label class="line"><input type="radio" name="only_empty" value="1" {% if fill.only_empty %}checked{% endif %}><span>{{ _("Только пустые ячейки") }}</span></label>
+        <label class="line"><input type="radio" name="only_empty" value="0" {% if not fill.only_empty %}checked{% endif %}><span>{{ _("Заменить всё в выбранных приёмах") }}</span></label>
       </div>
       <div class="chips">
-        {% for s in slots %}<label class="tagchip filter {% if s in fill.fslots %}on{% endif %}"><input type="checkbox" name="fslot" value="{{ s }}" {% if s in fill.fslots %}checked{% endif %}>{{ SLOT_LABEL[s] }}</label>{% endfor %}
+        {% for s in slots %}<label class="tagchip filter {% if s in fill.fslots %}on{% endif %}"><input type="checkbox" name="fslot" value="{{ s }}" {% if s in fill.fslots %}checked{% endif %}>{{ _(SLOT_LABEL[s]) }}</label>{% endfor %}
       </div>
       <div class="stack sm">
-        <label class="line"><span class="grow">Не повторять блюда, дней</span><input class="in num" name="repeat_days" value="{{ fill.repeat_days }}"></label>
-        <label class="line"><input type="checkbox" class="cbx" name="weekday" value="1" {% if fill.weekday %}checked{% endif %}><span class="grow">Ужин в будни — тег</span><span class="tagchip on">{{ setting("weekday_tag") }}</span></label>
-        <label class="line"><input type="checkbox" class="cbx" name="two_days" value="1" {% if fill.two_days %}checked{% endif %}><span class="grow">Разрешить «{{ setting("two_days_tag") }}»</span></label>
+        <label class="line"><span class="grow">{{ _("Не повторять блюда, дней") }}</span><input class="in num" name="repeat_days" value="{{ fill.repeat_days }}"></label>
+        <label class="line"><input type="checkbox" class="cbx" name="weekday" value="1" {% if fill.weekday %}checked{% endif %}><span class="grow">{{ _("Ужин в будни — тег") }}</span><span class="tagchip on">{{ setting("weekday_tag") }}</span></label>
+        <label class="line"><input type="checkbox" class="cbx" name="two_days" value="1" {% if fill.two_days %}checked{% endif %}><span class="grow">{{ _("Разрешить") }} «{{ setting("two_days_tag") }}»</span></label>
       </div>
-      <button class="btn">{{ icon("refresh") }} Предложить ещё раз</button>
+      <button class="btn">{{ icon("refresh") }} {{ _("Предложить ещё раз") }}</button>
     </form>
     <form method="post" action="{{ url_for('main.fill_accept') }}" class="stack">
       <input type="hidden" name="next" value="{{ here }}">
       {% for enc in fill.encoded %}<input type="hidden" name="p" value="{{ enc }}">{% endfor %}
       {% if not fill.only_empty %}<input type="hidden" name="replace" value="1">{% endif %}
-      <div class="line"><span class="badge soft">{{ fill.new_count }} новых</span>{% if not fill.only_empty and fill.replaced %}<span class="badge warn">{{ fill.replaced }} заменить</span>{% endif %}</div>
+      <div class="line"><span class="badge soft">{{ fill.new_count }} {{ _("новых") }}</span>{% if not fill.only_empty and fill.replaced %}<span class="badge warn">{{ fill.replaced }} {{ _("заменить") }}</span>{% endif %}</div>
       <div class="card flat">
         <div class="week compact" style="--slots: {{ fill.rows|length }}">
-          <div class="day labels"><div class="dayhead corner"></div>{% for s in fill.rows %}<div class="slotlabel">{{ SLOT_LABEL[s] }}</div>{% endfor %}</div>
+          <div class="day labels"><div class="dayhead corner"></div>{% for s in fill.rows %}<div class="slotlabel">{{ _(SLOT_LABEL[s]) }}</div>{% endfor %}</div>
           {% for d in dates %}
           <div class="day {% if d == g.today %}today{% endif %}">
-            <div class="dayhead">{{ DAY_SHORT[loop.index0] }} <span class="d">{{ d.day }}</span></div>
+            <div class="dayhead">{{ day_short(loop.index0) }} <span class="d">{{ d.day }}</span></div>
             {% for s in fill.rows %}
             <div class="cell">
               {% set p = fill.by_key.get((d, s)) %}
@@ -92,8 +92,8 @@
               {% for e in by_cell.get((d, s), []) %}<div class="dish dim replaced"><span class="name">{{ e.label }}</span></div>{% endfor %}
               <div class="dish new {% if p.leftover_of %}leftover{% endif %}">
                 <span class="name">{% if p.leftover_of %}{{ icon("leftover") }}{% endif %}{{ p.recipe.name }}</span>
-                <span class="meta">{% if p.leftover_of %}<span>с {{ p.leftover_of[0]|dshort }}</span>{% else %}
-                  <a class="reroll" href="{{ here }}?dlg=fill&reroll={{ d.isoformat() }}|{{ s }}&seed={{ range(1, 999999)|random }}&{{ fill.params|urlencode }}{% for enc in fill.encoded %}&p={{ enc|urlencode }}{% endfor %}" title="Другое блюдо">{{ icon("shuffle") }}</a>{% endif %}</span>
+                <span class="meta">{% if p.leftover_of %}<span>{{ _("с") }} {{ p.leftover_of[0]|dshort }}</span>{% else %}
+                  <a class="reroll" href="{{ here }}?dlg=fill&reroll={{ d.isoformat() }}|{{ s }}&seed={{ range(1, 999999)|random }}&{{ fill.params|urlencode }}{% for enc in fill.encoded %}&p={{ enc|urlencode }}{% endfor %}" title="{{ _("Другое блюдо") }}">{{ icon("shuffle") }}</a>{% endif %}</span>
               </div>
               {% else %}
                 {% for e in by_cell.get((d, s), []) %}<div class="dish dim {% if e.is_leftover %}leftover{% elif not e.recipe %}free{% endif %}"><span class="name">{{ e.label }}</span></div>{% endfor %}
@@ -104,28 +104,28 @@
           {% endfor %}
         </div>
       </div>
-      <div class="line grow-end"><button class="btn primary" {% if not fill.proposals %}disabled{% endif %}>Принять</button></div>
+      <div class="line grow-end"><button class="btn primary" {% if not fill.proposals %}disabled{% endif %}>{{ _("Принять") }}</button></div>
     </form>
   </div>
 </dialog>
 {% endif %}
 
 {% if dlg == "entry" and entry %}
-<dialog class="modal narrow" id="dlg-entry" aria-label="Блюдо">
+<dialog class="modal narrow" id="dlg-entry" aria-label="{{ _("Блюдо") }}">
   <div class="dlg-head">
     {% if entry.recipe %}<a class="title-link" href="{{ url_for('main.recipe_view', recipe_id=entry.recipe.id) }}"><h2>{{ entry.label }}</h2>{{ icon("book") }}</a>{% else %}<h2>{{ entry.label }}</h2>{% endif %}
-    <span class="muted small">{{ entry.date|dnum }} · {{ SLOT_LABEL[entry.slot] }}{% if entry.is_leftover %} · остатки{% endif %}</span>
-    <a class="dlg-close" href="{{ here }}" aria-label="Закрыть">✕</a></div>
+    <span class="muted small">{{ entry.date|dnum }} · {{ _(SLOT_LABEL[entry.slot]) }}{% if entry.is_leftover %} · {{ _("остатки") }}{% endif %}</span>
+    <a class="dlg-close" href="{{ here }}" aria-label="{{ _("Закрыть") }}">✕</a></div>
   <form method="post" action="{{ url_for('main.entry_portions', entry_id=entry.id) }}" class="row3">
     <input type="hidden" name="next" value="{{ here }}">
-    <span class="strong">Порций</span>
-    {{ stepper("portions", entry.portions_tenths|tenths, "Порций", step="0.5", min="0.5") }}
-    <button class="btn primary">Сохранить</button>
+    <span class="strong">{{ _("Порций") }}</span>
+    {{ stepper("portions", entry.portions_tenths|tenths, _("Порций"), step="0.5", min="0.5") }}
+    <button class="btn primary">{{ _("Сохранить") }}</button>
   </form>
   <div class="row3 entry-actions">
-    <form method="post" action="{{ url_for('main.entry_copy', entry_id=entry.id) }}"><input type="hidden" name="next" value="{{ here }}"><button class="btn">Скопировать</button></form>
-    <form method="post" action="{{ url_for('main.entry_move', entry_id=entry.id) }}"><input type="hidden" name="next" value="{{ here }}"><button class="btn" name="dir" value="next">На завтра</button></form>
-    <form method="post" action="{{ url_for('main.entry_delete', entry_id=entry.id) }}" hx-confirm="Удалить «{{ entry.label }}» из плана?"><input type="hidden" name="next" value="{{ here }}"><button class="btn danger">{{ icon("trash") }} Удалить</button></form>
+    <form method="post" action="{{ url_for('main.entry_copy', entry_id=entry.id) }}"><input type="hidden" name="next" value="{{ here }}"><button class="btn">{{ _("Скопировать") }}</button></form>
+    <form method="post" action="{{ url_for('main.entry_move', entry_id=entry.id) }}"><input type="hidden" name="next" value="{{ here }}"><button class="btn" name="dir" value="next">{{ _("На завтра") }}</button></form>
+    <form method="post" action="{{ url_for('main.entry_delete', entry_id=entry.id) }}" hx-confirm="{{ _('Удалить «{name}» из плана?', name=entry.label) }}"><input type="hidden" name="next" value="{{ here }}"><button class="btn danger">{{ icon("trash") }} {{ _("Удалить") }}</button></form>
   </div>
 </dialog>
 {% endif %}

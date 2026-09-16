@@ -249,3 +249,19 @@ def test_macro_split_by_calories():
     assert services.macro_split({"carbs": 0, "fat": 0, "protein": 0}) == {"carbs": 0, "fat": 0, "protein": 0}
     s = services.macro_split({"carbs": 1, "fat": 1, "protein": 1})
     assert sum(s.values()) == 100
+
+
+def test_english_date_and_unit_formatting(app):
+    from flask import g
+    from app.models import User
+    with app.app_context():
+        u = User.query.first(); u.language = "en"; db.session.commit()
+        with app.test_request_context():
+            g.user = u
+            d = date(2026, 9, 11)
+            assert services.fmt_long(d) == "Friday, 11 September"
+            assert services.fmt_range(date(2026, 9, 7), date(2026, 9, 13)) == "7 — 13 September"
+            assert services.fmt_short(d) == "fri 11"
+            assert services.fmt_since(None, d) == "never cooked"
+            assert services.fmt_since(date(2026, 9, 1), d) == "10 days ago"
+            assert services.fmt_qty(15, "tbsp") == "1,5\u00a0tbsp"

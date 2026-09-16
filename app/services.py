@@ -9,16 +9,15 @@ from flask import current_app, url_for
 from datetime import date, timedelta
 
 from . import db
+from .i18n import _, current_lang
+from . import i18n
 from .models import (
     DEFAULT_SECTIONS, SLOTS, UNIT_LABEL, Ingredient, MealEntry,
     Recipe, RecipeIngredient, Setting, ShoppingExtra, ShoppingMark, Tag, User,
 )
 
-DAY_SHORT = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
-DAY_FULL = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
-MONTH_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня",
-             "июля", "августа", "сентября", "октября", "ноября", "декабря"]
-MONTH_SHORT = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
+def _names(table):
+    return table[current_lang()]
 
 DEFAULT_TAGS = ["быстро", "будни", "выходные", "вегетарианское", "суп", "на два дня", "завтрак"]
 
@@ -125,7 +124,7 @@ def parse_tenths(text):
 
 
 def fmt_qty(qty_tenths, unit):
-    return f"{fmt_tenths(qty_tenths)}{NBSP}{UNIT_LABEL.get(unit, unit)}"
+    return f"{fmt_tenths(qty_tenths)}{NBSP}{_(UNIT_LABEL.get(unit, unit))}"
 
 
 # ---------- units and macros ----------
@@ -224,11 +223,12 @@ def week_dates(year, week):
 
 
 def fmt_range(d1, d2):
+    months = _names(i18n.MONTH_GEN)
     if d1 == d2:
-        return f"{d1.day} {MONTH_GEN[d1.month - 1]}"
+        return f"{d1.day} {months[d1.month - 1]}"
     if d1.month == d2.month:
-        return f"{d1.day} — {d2.day} {MONTH_GEN[d2.month - 1]}"
-    return f"{d1.day} {MONTH_GEN[d1.month - 1]} — {d2.day} {MONTH_GEN[d2.month - 1]}"
+        return f"{d1.day} — {d2.day} {months[d2.month - 1]}"
+    return f"{d1.day} {months[d1.month - 1]} — {d2.day} {months[d2.month - 1]}"
 
 
 def fmt_range_num(d1, d2):
@@ -236,26 +236,26 @@ def fmt_range_num(d1, d2):
 
 
 def fmt_long(d):
-    return f"{DAY_FULL[d.weekday()]}, {d.day} {MONTH_GEN[d.month - 1]}"
+    return f"{_names(i18n.DAY_FULL)[d.weekday()]}, {d.day} {_names(i18n.MONTH_GEN)[d.month - 1]}"
 
 
 def fmt_short(d):
-    return f"{DAY_SHORT[d.weekday()].lower()} {d.day}"
+    return f"{_names(i18n.DAY_SHORT)[d.weekday()].lower()} {d.day}"
 
 
 def fmt_since(d, ref):
     if d is None:
-        return "ещё не готовили"
+        return _("ещё не готовили")
     delta = (ref - d).days
     if delta == 0:
-        return "сегодня"
+        return _("сегодня")
     if delta == 1:
-        return "вчера"
+        return _("вчера")
     if delta < 0:
-        return f"в плане: {fmt_short(d)}"
+        return f"{_('в плане:')} {fmt_short(d)}"
     if delta <= 13:
-        return f"{delta} дн. назад"
-    return f"{d.day} {MONTH_SHORT[d.month - 1]}"
+        return f"{delta} {_('дн. назад')}"
+    return f"{d.day} {_names(i18n.MONTH_SHORT)[d.month - 1]}"
 
 
 # ---------- plan entries ----------
@@ -334,11 +334,11 @@ def _display_qty(ing, grams, pieces, step):
     unit = ing.default_unit
     if unit == "pcs":
         n = pieces + (grams / ing.piece_grams if ing.piece_grams and grams else 0)
-        return f"{int(math.ceil(n - 1e-9))}{NBSP}шт"
+        return f"{int(math.ceil(n - 1e-9))}{NBSP}{_('шт')}"
     if unit in UNIT_ML:
         ml = grams / ((ing.density_x100 or 100) / 100)
-        return f"{fmt_int(round_amount(ml, step))}{NBSP}мл"
-    return f"{fmt_int(round_amount(grams, step))}{NBSP}г"
+        return f"{fmt_int(round_amount(ml, step))}{NBSP}{_('мл')}"
+    return f"{fmt_int(round_amount(grams, step))}{NBSP}{_('г')}"
 
 
 def shopping_items(d_from, d_to, ref):

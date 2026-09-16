@@ -78,6 +78,13 @@ document.addEventListener("click", (e) => {
   if (accentBtn) return setPref("accent", accentBtn.dataset.accentValue, accentBtn);
   const themeBtn = e.target.closest("[data-theme-value]");
   if (themeBtn) return setPref("theme", themeBtn.dataset.themeValue, themeBtn);
+  const langBtn = e.target.closest("[data-language-value]");
+  if (langBtn) {
+    const body = new URLSearchParams();
+    body.set("language", langBtn.dataset.languageValue);
+    fetch("/prefs", { method: "POST", body }).then(() => location.reload());
+    return;
+  }
 
   // Shopping row: tap anywhere = the round button; long press = «есть дома».
   const row = e.target.closest("[data-longpress]");

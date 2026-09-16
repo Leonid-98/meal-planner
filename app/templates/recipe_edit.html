@@ -4,10 +4,10 @@
 {% block title %}Меню — {{ recipe.name }}{% endblock %}
 {% block content %}
 <div class="toolbar">
-  <a class="back" href="{{ url_for('main.recipes') }}">{{ icon("left") }} Рецепты</a>
+  <a class="back" href="{{ url_for('main.recipes') }}">{{ icon("left") }} {{ _("Рецепты") }}</a>
   <span class="spacer"></span>
-  <form method="post" action="{{ url_for('main.recipe_delete', recipe_id=recipe.id) }}" hx-confirm="Удалить рецепт «{{ recipe.name }}»?"><button class="btn danger">{{ icon("trash") }} Удалить</button></form>
-  <button class="btn primary" form="recipe-form">Сохранить</button>
+  <form method="post" action="{{ url_for('main.recipe_delete', recipe_id=recipe.id) }}" hx-confirm="{{ _('Удалить рецепт «{name}»?', name=recipe.name) }}"><button class="btn danger">{{ icon("trash") }} {{ _("Удалить") }}</button></form>
+  <button class="btn primary" form="recipe-form">{{ _("Сохранить") }}</button>
 </div>
 <div class="editor-grid">
   <div class="stack">
@@ -15,16 +15,16 @@
       <div class="line">
         {{ avatar(recipe, "lg") }}
         <input class="in title-in grow" name="name" value="{{ recipe.name }}" required>
-        <label class="btn small" for="photo-input">{{ icon("camera") }} Фото</label>
-        {% if photo_url(recipe) %}<button class="x" form="photo-delete" aria-label="Убрать фото" title="Убрать фото">{{ icon("x") }}</button>{% endif %}
+        <label class="btn small" for="photo-input">{{ icon("camera") }} {{ _("Фото") }}</label>
+        {% if photo_url(recipe) %}<button class="x" form="photo-delete" aria-label="{{ _("Убрать фото") }}" title="{{ _("Убрать фото") }}">{{ icon("x") }}</button>{% endif %}
       </div>
       <div class="line wrap">
-        <label class="field">Порций<input class="in num" name="portions" value="{{ recipe.portions }}" inputmode="numeric"></label>
-        <label class="field">Время, мин<input class="in num" name="prep_minutes" value="{{ recipe.prep_minutes or '' }}" inputmode="numeric"></label>
-        <label class="field">Вес готового, г<input class="in num" name="cooked_weight_g" value="{{ recipe.cooked_weight_g or '' }}" inputmode="numeric"></label>
-        <div class="field">Теги<div class="chips">{% for t in tags %}<label class="tagchip filter {% if recipe.has_tag(t.name) %}on{% endif %}"><input type="checkbox" name="tags" value="{{ t.id }}" {% if recipe.has_tag(t.name) %}checked{% endif %}>{{ t.name }}</label>{% endfor %}</div></div>
+        <label class="field">{{ _("Порций") }}<input class="in num" name="portions" value="{{ recipe.portions }}" inputmode="numeric"></label>
+        <label class="field">{{ _("Время, мин") }}<input class="in num" name="prep_minutes" value="{{ recipe.prep_minutes or '' }}" inputmode="numeric"></label>
+        <label class="field">{{ _("Вес готового, г") }}<input class="in num" name="cooked_weight_g" value="{{ recipe.cooked_weight_g or '' }}" inputmode="numeric"></label>
+        <div class="field">{{ _("Теги") }}<div class="chips">{% for t in tags %}<label class="tagchip filter {% if recipe.has_tag(t.name) %}on{% endif %}"><input type="checkbox" name="tags" value="{{ t.id }}" {% if recipe.has_tag(t.name) %}checked{% endif %}>{{ t.name }}</label>{% endfor %}</div></div>
       </div>
-      <label class="field">Шаги<textarea class="in" name="steps" rows="5">{{ recipe.steps or '' }}</textarea></label>
+      <label class="field">{{ _("Шаги") }}<textarea class="in" name="steps" rows="5">{{ recipe.steps or '' }}</textarea></label>
     </form>
 
     <form id="photo-form" method="post" action="{{ url_for('main.recipe_photo_upload', recipe_id=recipe.id) }}" enctype="multipart/form-data" class="hidden" hx-boost="false">
@@ -33,36 +33,36 @@
     <form id="photo-delete" method="post" action="{{ url_for('main.recipe_photo_delete', recipe_id=recipe.id) }}" class="hidden"></form>
     <section class="card">
       <table class="tbl lines">
-        <thead><tr><th>Ингредиент</th><th class="num">Кол-во</th><th>Ед.</th><th class="num">≈ г</th><th class="num">ккал</th><th></th></tr></thead>
+        <thead><tr><th>{{ _("Ингредиент") }}</th><th class="num">{{ _("Кол-во") }}</th><th>{{ _("Ед.") }}</th><th class="num">{{ _("≈ г") }}</th><th class="num">{{ _("ккал") }}</th><th></th></tr></thead>
         <tbody>
           {% for l in lines %}
           <tr>
-            <td class="strong">{{ l.ri.ingredient.name }}{% if not l.ri.ingredient.has_macros %} <span class="badge warn">≈ нет данных</span>{% elif l.grams is none %} <span class="badge warn">нет веса 1 шт</span>{% endif %}</td>
+            <td class="strong">{{ l.ri.ingredient.name }}{% if not l.ri.ingredient.has_macros %} <span class="badge warn">{{ _("≈ нет данных") }}</span>{% elif l.grams is none %} <span class="badge warn">{{ _("нет веса 1 шт") }}</span>{% endif %}</td>
             <td class="num"><form method="post" action="{{ url_for('main.recipe_line_update', recipe_id=recipe.id, line_id=l.ri.id) }}" class="contents" id="line-{{ l.ri.id }}"><input class="in num" name="qty" value="{{ l.ri.qty_tenths|tenths }}" inputmode="decimal" hx-trigger="change" hx-post="{{ url_for('main.recipe_line_update', recipe_id=recipe.id, line_id=l.ri.id) }}"></form></td>
-            <td><select class="in" name="unit" form="line-{{ l.ri.id }}" hx-trigger="change" hx-post="{{ url_for('main.recipe_line_update', recipe_id=recipe.id, line_id=l.ri.id) }}" hx-include="#line-{{ l.ri.id }}">{% for u in UNITS %}<option value="{{ u }}" {% if u == l.ri.unit %}selected{% endif %}>{{ UNIT_LABEL[u] }}</option>{% endfor %}</select></td>
+            <td><select class="in" name="unit" form="line-{{ l.ri.id }}" hx-trigger="change" hx-post="{{ url_for('main.recipe_line_update', recipe_id=recipe.id, line_id=l.ri.id) }}" hx-include="#line-{{ l.ri.id }}">{% for u in UNITS %}<option value="{{ u }}" {% if u == l.ri.unit %}selected{% endif %}>{{ _(UNIT_LABEL[u]) }}</option>{% endfor %}</select></td>
             <td class="num muted">{{ l.grams|num if l.grams is not none else "—" }}</td>
             <td class="num strong">{{ l.kcal|num if l.kcal is not none else "—" }}</td>
-            <td><form method="post" action="{{ url_for('main.recipe_line_delete', recipe_id=recipe.id, line_id=l.ri.id) }}"><button class="x" aria-label="Удалить">{{ icon("trash") }}</button></form></td>
+            <td><form method="post" action="{{ url_for('main.recipe_line_delete', recipe_id=recipe.id, line_id=l.ri.id) }}"><button class="x" aria-label="{{ _("Удалить") }}">{{ icon("trash") }}</button></form></td>
           </tr>
           {% endfor %}
           <tr class="edit">
             <td colspan="6">
               <form method="post" action="{{ url_for('main.recipe_line_add', recipe_id=recipe.id) }}" class="stack sm add-line">
                 <div class="line wrap">
-                  <input class="in grow" name="name" list="ingredient-names" placeholder="Ингредиент…" autocomplete="off" required data-new-check>
+                  <input class="in grow" name="name" list="ingredient-names" placeholder="{{ _("Ингредиент…") }}" autocomplete="off" required data-new-check>
                   <datalist id="ingredient-names">{% for n in names %}<option value="{{ n }}"></option>{% endfor %}</datalist>
                   <input class="in num" name="qty" value="1" inputmode="decimal">
-                  <select class="in" name="unit">{% for u in UNITS %}<option value="{{ u }}">{{ UNIT_LABEL[u] }}</option>{% endfor %}</select>
-                  <button class="btn small sq" aria-label="Добавить">{{ icon("plus") }}</button>
+                  <select class="in" name="unit">{% for u in UNITS %}<option value="{{ u }}">{{ _(UNIT_LABEL[u]) }}</option>{% endfor %}</select>
+                  <button class="btn small sq" aria-label="{{ _("Добавить") }}">{{ icon("plus") }}</button>
                 </div>
                 <div class="line wrap new-fields hidden">
-                  <span class="badge soft">новый</span>
+                  <span class="badge soft">{{ _("новый") }}</span>
                   <select class="in" name="category">{% for s in sections %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
-                  <label class="field">ккал / 100 г<input class="in num" name="kcal" inputmode="numeric"></label>
-                  <label class="field">Б<input class="in num sm" name="protein" inputmode="decimal"></label>
-                  <label class="field">Ж<input class="in num sm" name="fat" inputmode="decimal"></label>
-                  <label class="field">У<input class="in num sm" name="carbs" inputmode="decimal"></label>
-                  <label class="field">1 шт, г<input class="in num" name="piece_grams" inputmode="numeric"></label>
+                  <label class="field">{{ _("ккал / 100 г") }}<input class="in num" name="kcal" inputmode="numeric"></label>
+                  <label class="field">{{ _("Б") }}<input class="in num sm" name="protein" inputmode="decimal"></label>
+                  <label class="field">{{ _("Ж") }}<input class="in num sm" name="fat" inputmode="decimal"></label>
+                  <label class="field">{{ _("У") }}<input class="in num sm" name="carbs" inputmode="decimal"></label>
+                  <label class="field">{{ _("1 шт, г") }}<input class="in num" name="piece_grams" inputmode="numeric"></label>
                 </div>
               </form>
             </td>
@@ -75,13 +75,13 @@
     <section class="card card-pad stack sm">
       {% if totals.has_data %}
       {{ macros_panel(totals) }}
-      {% if not totals.complete %}<span class="badge warn">≈ у {{ totals.missing|length }} без КБЖУ</span>{% endif %}
+      {% if not totals.complete %}<span class="badge warn">{{ _("≈ у {n} без КБЖУ", n=totals.missing|length) }}</span>{% endif %}
       <div class="stack xs small sep">
-        {% if totals.per_100g %}<div class="line"><span class="muted">На 100 г готового</span><span class="spacer"></span><span class="kcal">{{ totals.per_100g|num }} ккал</span></div>{% endif %}
-        <div class="line"><span class="muted">Всё блюдо</span><span class="spacer"></span><span class="kcal">{{ totals.total.kcal|num }} ккал</span></div>
-        {% if totals.portion_grams %}<div class="line"><span class="muted">Порция ≈</span><span class="spacer"></span><span class="kcal">{{ totals.portion_grams|num }} г</span></div>{% endif %}
+        {% if totals.per_100g %}<div class="line"><span class="muted">{{ _("На 100 г готового") }}</span><span class="spacer"></span><span class="kcal">{{ totals.per_100g|num }} {{ _("ккал") }}</span></div>{% endif %}
+        <div class="line"><span class="muted">{{ _("Всё блюдо") }}</span><span class="spacer"></span><span class="kcal">{{ totals.total.kcal|num }} {{ _("ккал") }}</span></div>
+        {% if totals.portion_grams %}<div class="line"><span class="muted">{{ _("Порция ≈") }}</span><span class="spacer"></span><span class="kcal">{{ totals.portion_grams|num }} {{ _("г") }}</span></div>{% endif %}
       </div>
-      {% else %}<h4>На порцию</h4><div class="kcal big muted">—</div>{% endif %}
+      {% else %}<h4>{{ _("На порцию") }}</h4><div class="kcal big muted">—</div>{% endif %}
     </section>
   </aside>
 </div>

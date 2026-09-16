@@ -4,12 +4,12 @@
 {% block title %}Меню — {{ d|dlong }}{% endblock %}
 {% block content %}
 <div class="toolbar dayhead-bar">
-  <a class="icon-btn sq" href="{{ prev_url }}" aria-label="Предыдущий день">{{ icon("left") }}</a>
-  <span class="weeknav grow" style="justify-content: center;"><span class="current">{{ "Сегодня" if d == g.today else DAY_SHORT[d.weekday()] }} · {{ d|dnum }}</span></span>
-  <a class="icon-btn sq" href="{{ next_url }}" aria-label="Следующий день">{{ icon("right") }}</a>
+  <a class="icon-btn sq" href="{{ prev_url }}" aria-label="{{ _("Предыдущий день") }}">{{ icon("left") }}</a>
+  <span class="weeknav grow" style="justify-content: center;"><span class="current">{{ _("Сегодня") if d == g.today else day_short(d.weekday()) }} · {{ d|dnum }}</span></span>
+  <a class="icon-btn sq" href="{{ next_url }}" aria-label="{{ _("Следующий день") }}">{{ icon("right") }}</a>
 </div>
 <div class="daytabs">
-  {% for wd in dates %}<a class="daytab {% if wd == d %}on{% endif %}" href="{{ url_for('main.day_view', iso=wd.isoformat()) }}">{{ DAY_SHORT[loop.index0] }}<b>{{ wd.day }}</b></a>{% endfor %}
+  {% for wd in dates %}<a class="daytab {% if wd == d %}on{% endif %}" href="{{ url_for('main.day_view', iso=wd.isoformat()) }}">{{ day_short(loop.index0) }}<b>{{ wd.day }}</b></a>{% endfor %}
 </div>
 <div class="stack day-slots">
   {% for s in slots %}
@@ -17,19 +17,19 @@
     {% if items %}
       {% for e in items %}
       <div class="slotcard">
-        <div class="lbl">{{ SLOT_LABEL[s] }}<span class="spacer"></span><span>×{{ e.portions_tenths|tenths }}</span></div>
+        <div class="lbl">{{ _(SLOT_LABEL[s]) }}<span class="spacer"></span><span>×{{ e.portions_tenths|tenths }}</span></div>
         <a class="title" href="{{ here }}?dlg=entry&entry={{ e.id }}">{% if e.is_leftover %}{{ icon("leftover") }} {% endif %}{{ e.label }}</a>
         {% if e.recipe %}
           {% set t = totals_of(e.recipe) %}
           {% if t.has_data %}{{ macros_panel(t, "compact") }}{% endif %}
-          {% if e.children %}<div class="meta xs muted">{{ icon("leftover") }} на завтра → {{ SLOT_LABEL[e.children[0].slot]|lower }}</div>{% endif %}
-          {% if e.is_leftover %}<div class="meta xs muted">{{ icon("leftover") }} остатки с {{ e.parent.date|dshort }}</div>{% endif %}
-          <div class="line"><a class="btn grow tall" href="{{ url_for('main.recipe_view', recipe_id=e.recipe.id) }}">{{ icon("book") }} Рецепт</a><a class="btn tall" href="{{ here }}?dlg=pick&date={{ d.isoformat() }}&slot={{ s }}">Поменять</a><a class="btn tall sq" href="{{ here }}?dlg=entry&entry={{ e.id }}" aria-label="Ещё">{{ icon("more") }}</a></div>
+          {% if e.children %}<div class="meta xs muted">{{ icon("leftover") }} {{ _("на завтра →") }} {{ _(SLOT_LABEL[e.children[0].slot])|lower }}</div>{% endif %}
+          {% if e.is_leftover %}<div class="meta xs muted">{{ icon("leftover") }} {{ _("остатки с") }} {{ e.parent.date|dshort }}</div>{% endif %}
+          <div class="line"><a class="btn grow tall" href="{{ url_for('main.recipe_view', recipe_id=e.recipe.id) }}">{{ icon("book") }} {{ _("Рецепт") }}</a><a class="btn tall" href="{{ here }}?dlg=pick&date={{ d.isoformat() }}&slot={{ s }}">{{ _("Поменять") }}</a><a class="btn tall sq" href="{{ here }}?dlg=entry&entry={{ e.id }}" aria-label="{{ _("Ещё") }}">{{ icon("more") }}</a></div>
         {% endif %}
       </div>
       {% endfor %}
     {% else %}
-      <a class="slotcard empty" href="{{ here }}?dlg=pick&date={{ d.isoformat() }}&slot={{ s }}"><span class="lbl grow">{{ SLOT_LABEL[s] }}</span>{{ icon("plus") }}</a>
+      <a class="slotcard empty" href="{{ here }}?dlg=pick&date={{ d.isoformat() }}&slot={{ s }}"><span class="lbl grow">{{ _(SLOT_LABEL[s]) }}</span>{{ icon("plus") }}</a>
     {% endif %}
   {% endfor %}
 </div>

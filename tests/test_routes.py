@@ -250,3 +250,19 @@ def test_recipe_photo_upload_serve_delete(as_lenya, app, demo):
                   content_type="multipart/form-data")
     as_lenya.post(f"/recipes/{rid}/delete")
     assert as_lenya.get(f"/recipes/{rid}/photo").status_code == 404  # file removed with the recipe
+
+
+def test_english_ui_per_user(as_lenya, app, demo):
+    assert as_lenya.post("/prefs", data={"language": "en"}).status_code == 204
+    week = as_lenya.get("/w/2026/37").get_data(as_text=True)
+    assert 'lang="en"' in week and "Fill the week" in week and "Mon" in week and "Recipes" in week
+    assert "Заполнить" not in week.split("<dialog")[0]
+    cards = as_lenya.get("/recipes").get_data(as_text=True)
+    assert "Per portion" in cards and "kcal" in cards and "never cooked" in cards or "days ago" in cards
+    shop = as_lenya.get("/shopping?period=week").get_data(as_text=True)
+    assert "Tomorrow" in shop and "3 days" in shop
+    day = as_lenya.get("/d/today").get_data(as_text=True)
+    assert "Today" in day and "Dinner" in day
+    # the other user still sees Russian
+    other = app.test_client(); other.environ_base["HTTP_X_FORWARDED_EMAIL"] = "anya@example.com"
+    assert "Заполнить неделю" in other.get("/w/2026/37").get_data(as_text=True)
