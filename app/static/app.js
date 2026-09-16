@@ -106,6 +106,46 @@ document.addEventListener("pointerdown", (e) => {
     clearTimeout(pressTimer);
   }));
 
+// Recipe editor: typing a name that is not in the library reveals the
+// fields to create the ingredient on the spot.
+function checkNewIngredient(input) {
+  const list = document.getElementById(input.getAttribute("list"));
+  const fields = input.closest("form").querySelector(".new-fields");
+  if (!list || !fields) return;
+  const value = input.value.trim().toLowerCase();
+  const known = !value || [...list.options].some((o) => o.value.toLowerCase() === value);
+  fields.classList.toggle("hidden", known);
+}
+document.addEventListener("input", (e) => {
+  const input = e.target.closest("[data-new-check]");
+  if (input) checkNewIngredient(input);
+});
+
+// Recipe photo: shrink to 1200 px JPEG in the browser (phone photos are huge),
+// then post it; if that fails, send the original file as a plain form.
+document.addEventListener("change", async (e) => {
+  const input = e.target.closest("[data-photo-upload]");
+  if (!input || !input.files || !input.files[0]) return;
+  const form = input.form;
+  const file = input.files[0];
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
+    const body = new FormData();
+    body.set("photo", blob, "photo.jpg");
+    const r = await fetch(form.action, { method: "POST", body });
+    if (!r.ok) throw new Error(r.status);
+    location.reload();
+  } catch (err) {
+    form.submit();
+  }
+});
+
 // Chip-style checkboxes and segmented radios reflect their state visually.
 document.addEventListener("change", (e) => {
   const chip = e.target.closest(".tagchip.filter");
@@ -130,6 +170,7 @@ function openFromState() {
 }
 function initPage() {
   openFromState();
+  document.querySelectorAll("[data-new-check]").forEach(checkNewIngredient);
 }
 document.addEventListener("DOMContentLoaded", initPage);
 document.body.addEventListener("htmx:afterSwap", (e) => { if (e.target.id === "page") initPage(); });

@@ -68,7 +68,7 @@ class Recipe(db.Model):
     __tablename__ = "recipes"
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String, nullable=False)
-    portions = db.Column(db.Integer, nullable=False, default=4)
+    portions = db.Column(db.Integer, nullable=False, default=2)
     cooked_weight_g = db.Column(db.Integer)
     prep_minutes = db.Column(db.Integer)
     steps = db.Column(db.Text)
@@ -111,13 +111,14 @@ class MealEntry(db.Model):
     recipe_id = db.Column(db.Integer, db.ForeignKey("recipes.id"))
     free_text = db.Column(db.String)
     leftover_of_id = db.Column(db.Integer, db.ForeignKey("meal_entries.id"))
-    guest_portions_tenths = db.Column(db.Integer, nullable=False, default=0)
+    # Total portions eaten from this entry (tenths). Kept in the original
+    # column so databases created before per-person servings were dropped
+    # need no migration.
+    portions_tenths = db.Column("guest_portions_tenths", db.Integer, nullable=False, default=10)
     sort_order = db.Column(db.Integer, nullable=False, default=0)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     recipe = db.relationship("Recipe")
-    servings = db.relationship("MealServing", back_populates="entry",
-                               cascade="all, delete-orphan")
     parent = db.relationship("MealEntry", remote_side=[id], back_populates="children")
     children = db.relationship("MealEntry", back_populates="parent",
                                cascade="all, delete-orphan")
@@ -129,16 +130,6 @@ class MealEntry(db.Model):
     @property
     def label(self):
         return self.recipe.name if self.recipe else (self.free_text or "")
-
-
-class MealServing(db.Model):
-    __tablename__ = "meal_servings"
-    entry_id = db.Column(db.Integer, db.ForeignKey("meal_entries.id"), primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
-    portions_tenths = db.Column(db.Integer, nullable=False, default=10)
-
-    entry = db.relationship("MealEntry", back_populates="servings")
-    user = db.relationship("User")
 
 
 class ShoppingMark(db.Model):

@@ -1,7 +1,7 @@
 import random
 from datetime import date, timedelta
 
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, g, redirect, render_template, request, send_file, url_for
 from sqlalchemy import func
 
 from . import db, services
@@ -44,12 +44,8 @@ def _int(text, default=None):
     return default if value is None else int(round(value))
 
 
-def _servings_from_form(users):
-    servings = {}
-    for u in users:
-        servings[u.id] = max(services.parse_tenths(request.form.get(f"portions_{u.id}", "")) or 0, 0)
-    guests = max(services.parse_tenths(request.form.get("guests", "0")) or 0, 0)
-    return servings, guests
+def _portions_from_form():
+    return max(services.parse_tenths(request.form.get("portions", "")) or services.default_portions_tenths(), 1)
 
 
 def _recipe_cards(recipes):
@@ -79,18 +75,19 @@ def _picker_context(d, slot):
     return {
         "date": d, "slot": slot, "q": q, "tag": tag, "cards": cards, "selected": selected,
         "tags": Tag.query.order_by(Tag.sort_order, Tag.id).all(),
-        "eaters": {u.id for u in services.default_eaters()},
-        "guests": services.get_setting("default_guests"),
+        "portions": services.fmt_tenths(services.default_portions_tenths()),
     }
 
 
 def _fill_context(dates, slots):
     args = request.args
+    submitted = "only_empty" in args  # the rules form was sent at least once
     only_empty = args.get("only_empty", "1") == "1"
     fslots = [s for s in args.getlist("fslot") if s in SLOTS] or ["dinner"]
     repeat_days = _int(args.get("repeat_days"), int(services.get_setting("repeat_days")))
-    weekday_tag = services.get_setting("weekday_tag") if args.get("weekday", "1") == "1" else None
-    two_days = args.get("two_days", "1") == "1"
+    weekday_on = args.get("weekday") == "1" if submitted else True
+    weekday_tag = services.get_setting("weekday_tag") if weekday_on else None
+    two_days = args.get("two_days") == "1" if submitted else True
     seed = _int(args.get("seed"), random.randrange(1_000_000))
     raw = args.getlist("p")
     if raw and args.get("reroll"):
@@ -148,8 +145,9 @@ def week_view(year, week):
     return render_template(
         "week.html", dates=dates, slots=slots, by_cell=services.entries_for(dates),
         label=services.fmt_range(dates[0], dates[-1]),
-        prev={"url": _week_url(prev_d), "name": services.fmt_range(prev_d, prev_d + timedelta(days=6))},
-        next={"url": _week_url(next_d), "name": services.fmt_range(next_d, next_d + timedelta(days=6))},
+        label_num=services.fmt_range_num(dates[0], dates[-1]),
+        prev_url=_week_url(prev_d), next_url=_week_url(next_d),
+        today_url=_week_url(g.today),
         here=url_for("main.week_view", year=year, week=week),
         **_plan_dialogs(dates, slots),
     )
@@ -179,32 +177,27 @@ def entry_create():
     free_text = (request.form.get("free_text") or "").strip()
     if recipe is None and not free_text:
         return _back(_week_url(d, dlg="pick", date=d.isoformat(), slot=slot))
-    servings, guests = _servings_from_form(_users())
-    leftover_slot = None
-    if recipe is not None and request.form.get("leftover"):
-        leftover_slot = request.form.get("leftover_slot") if request.form.get("leftover_slot") in SLOTS else "lunch"
     services.create_entry(d, slot, recipe=recipe, free_text=free_text or None,
-                          servings=servings, guests_tenths=guests, leftover_slot=leftover_slot)
+                          portions_tenths=_portions_from_form())
     db.session.commit()
     return _back(_week_url(d))
 
 
-@bp.post("/entries/<int:entry_id>/servings")
-def entry_servings(entry_id):
+@bp.post("/entries/<int:entry_id>/portions")
+def entry_portions(entry_id):
     entry = db.session.get(MealEntry, entry_id) or abort(404)
-    servings, guests = _servings_from_form(_users())
-    services.set_servings(entry, servings, guests)
+    entry.portions_tenths = _portions_from_form()
     db.session.commit()
     return _back(_week_url(entry.date))
 
 
-@bp.post("/entries/<int:entry_id>/leftover")
-def entry_leftover(entry_id):
+@bp.post("/entries/<int:entry_id>/copy")
+def entry_copy(entry_id):
+    """Same dish, same slot, tomorrow — an independent entry, cooked again."""
     entry = db.session.get(MealEntry, entry_id) or abort(404)
-    slot = request.form.get("slot") if request.form.get("slot") in SLOTS else "lunch"
-    if entry.recipe is not None and not entry.is_leftover and not entry.children:
-        services.add_leftover(entry, slot)
-        db.session.commit()
+    services.create_entry(entry.date + timedelta(days=1), entry.slot, recipe=entry.recipe,
+                          free_text=entry.free_text, portions_tenths=entry.portions_tenths)
+    db.session.commit()
     return _back(_week_url(entry.date))
 
 
@@ -232,8 +225,7 @@ def entry_delete(entry_id):
 def fill_accept():
     proposals = services.decode_proposals(request.form.getlist("p"))
     if proposals:
-        guests = max(services.parse_tenths(services.get_setting("default_guests")) or 0, 0)
-        services.accept_proposals(proposals, services.default_eaters(), guests,
+        services.accept_proposals(proposals, services.default_portions_tenths(),
                                   replace=request.form.get("replace") == "1")
         db.session.commit()
         return _back(_week_url(proposals[0]["date"]))
@@ -246,8 +238,7 @@ def fill_accept():
 def recipes():
     q = (request.args.get("q") or "").strip()
     tag = request.args.get("tag") or ""
-    show_archived = request.args.get("archived") == "1"
-    query = Recipe.query.filter_by(archived=show_archived)
+    query = Recipe.query.filter_by(archived=False)
     if q:
         query = query.filter(func.ulower(Recipe.name).contains(q.lower()))
     if tag:
@@ -256,7 +247,6 @@ def recipes():
     if request.args.get("sort") == "old":
         cards.sort(key=lambda c: (c["last"] is not None, c["last"] or date.min))
     return render_template("recipes.html", cards=cards, q=q, tag=tag, sort=request.args.get("sort", ""),
-                           show_archived=show_archived,
                            tags=Tag.query.order_by(Tag.sort_order, Tag.id).all(),
                            dlg=request.args.get("dlg"))
 
@@ -264,7 +254,7 @@ def recipes():
 @bp.post("/recipes")
 def recipe_create():
     name = (request.form.get("name") or "").strip() or "Новый рецепт"
-    recipe = Recipe(name=name, portions=max(_int(request.form.get("portions"), 4) or 4, 1))
+    recipe = Recipe(name=name, portions=max(_int(request.form.get("portions"), 2) or 2, 1))
     db.session.add(recipe)
     db.session.commit()
     return redirect(url_for("main.recipe_edit", recipe_id=recipe.id))
@@ -286,22 +276,18 @@ def recipe_view(recipe_id):
     factor = portions / max(recipe.portions, 1)
     return render_template("recipe_view.html", recipe=recipe, portions=portions,
                            lines=_recipe_lines(recipe, factor), totals=services.recipe_totals(recipe),
-                           last=services.last_cooked(recipe, g.today),
-                           steps=[s.strip() for s in (recipe.steps or "").splitlines() if s.strip()])
+                           last=services.last_cooked(recipe, g.today))
 
 
 @bp.get("/recipes/<int:recipe_id>/edit")
 def recipe_edit(recipe_id):
     recipe = db.session.get(Recipe, recipe_id) or abort(404)
-    new_name = (request.args.get("new") or "").strip()
     return render_template(
         "recipe_edit.html", recipe=recipe, lines=_recipe_lines(recipe),
         totals=services.recipe_totals(recipe),
         tags=Tag.query.order_by(Tag.sort_order, Tag.id).all(),
         names=[n for (n,) in db.session.query(Ingredient.name).filter_by(archived=False).order_by(Ingredient.name)],
         sections=services.sections(),
-        new_ing={"name": new_name, "qty": request.args.get("qty", "1"),
-                 "unit": request.args.get("unit", "g")} if new_name else None,
     )
 
 
@@ -316,17 +302,49 @@ def recipe_save(recipe_id):
     tag_ids = {int(t) for t in request.form.getlist("tags") if t.isdigit()}
     recipe.tags = Tag.query.filter(Tag.id.in_(tag_ids)).all() if tag_ids else []
     db.session.commit()
-    if request.form.get("action") == "view":
-        return redirect(url_for("main.recipe_view", recipe_id=recipe.id))
+    return redirect(url_for("main.recipes"))
+
+
+@bp.post("/recipes/<int:recipe_id>/delete")
+def recipe_delete(recipe_id):
+    """Delete the recipe. Days that had it planned keep the dish name as a
+    free-text entry, so past weeks stay readable and the shopping list
+    stops counting it."""
+    recipe = db.session.get(Recipe, recipe_id) or abort(404)
+    for entry in MealEntry.query.filter_by(recipe_id=recipe.id).all():
+        entry.recipe = None
+        entry.free_text = recipe.name
+    db.session.delete(recipe)
+    db.session.commit()
+    services.remove_photo(recipe_id)
+    return redirect(url_for("main.recipes"))
+
+
+@bp.get("/recipes/<int:recipe_id>/photo")
+def recipe_photo(recipe_id):
+    path = services.photo_path(recipe_id)
+    try:
+        with open(path, "rb") as f:
+            mime = services.sniff_image(f.read(16))
+    except FileNotFoundError:
+        abort(404)
+    return send_file(path, mimetype=mime or "application/octet-stream", max_age=60 * 60 * 24 * 365)
+
+
+@bp.post("/recipes/<int:recipe_id>/photo")
+def recipe_photo_upload(recipe_id):
+    recipe = db.session.get(Recipe, recipe_id) or abort(404)
+    upload = request.files.get("photo")
+    if upload and upload.filename:
+        services.save_photo(recipe.id, upload.read())
     return redirect(url_for("main.recipe_edit", recipe_id=recipe.id))
 
 
-@bp.post("/recipes/<int:recipe_id>/archive")
-def recipe_archive(recipe_id):
+@bp.post("/recipes/<int:recipe_id>/photo/delete")
+def recipe_photo_delete(recipe_id):
     recipe = db.session.get(Recipe, recipe_id) or abort(404)
-    recipe.archived = not recipe.archived
-    db.session.commit()
-    return redirect(url_for("main.recipes"))
+    services.remove_photo(recipe.id)
+    return redirect(url_for("main.recipe_edit", recipe_id=recipe.id))
 
 
 @bp.post("/recipes/<int:recipe_id>/ingredients")
@@ -335,12 +353,15 @@ def recipe_line_add(recipe_id):
     name = (request.form.get("name") or "").strip()
     qty = services.parse_tenths(request.form.get("qty")) or 10
     unit = request.form.get("unit") if request.form.get("unit") in UNITS else "g"
+    if not name:
+        return redirect(url_for("main.recipe_edit", recipe_id=recipe.id))
     ing = services.find_ingredient(name)
     if ing is None:
-        if not name:
-            return redirect(url_for("main.recipe_edit", recipe_id=recipe.id))
-        return redirect(url_for("main.recipe_edit", recipe_id=recipe.id, new=name,
-                                qty=services.fmt_tenths(qty), unit=unit))
+        # Unknown name: create the ingredient from the same form (macro
+        # fields are optional; the line's unit becomes its default unit).
+        ing = Ingredient(name=name)
+        _apply_ingredient_form(ing)
+        db.session.add(ing)
     _append_line(recipe, ing, qty, unit)
     db.session.commit()
     return redirect(url_for("main.recipe_edit", recipe_id=recipe.id))
@@ -350,24 +371,6 @@ def _append_line(recipe, ing, qty_tenths, unit):
     order = max([ri.sort_order for ri in recipe.ingredients], default=-1) + 1
     recipe.ingredients.append(RecipeIngredient(ingredient=ing, qty_tenths=qty_tenths,
                                                unit=unit, sort_order=order))
-
-
-@bp.post("/recipes/<int:recipe_id>/ingredients/create")
-def recipe_line_create_ingredient(recipe_id):
-    recipe = db.session.get(Recipe, recipe_id) or abort(404)
-    name = (request.form.get("name") or "").strip()
-    if not name:
-        return redirect(url_for("main.recipe_edit", recipe_id=recipe.id))
-    ing = services.find_ingredient(name)
-    if ing is None:
-        ing = Ingredient(name=name)
-        _apply_ingredient_form(ing)
-        db.session.add(ing)
-    qty = services.parse_tenths(request.form.get("qty")) or 10
-    unit = request.form.get("line_unit") if request.form.get("line_unit") in UNITS else ing.default_unit
-    _append_line(recipe, ing, qty, unit)
-    db.session.commit()
-    return redirect(url_for("main.recipe_edit", recipe_id=recipe.id))
 
 
 @bp.post("/recipes/<int:recipe_id>/ingredients/<int:line_id>")
@@ -395,8 +398,8 @@ def recipe_line_delete(recipe_id, line_id):
 @bp.get("/recipes/<int:recipe_id>/plan")
 def recipe_plan(recipe_id):
     recipe = db.session.get(Recipe, recipe_id) or abort(404)
-    return redirect(_week_url(g.today, dlg="pick", date=g.today.isoformat(), slot="dinner",
-                              recipe=recipe.id))
+    return redirect(url_for("main.day_view", iso="today", dlg="pick", date=g.today.isoformat(),
+                            slot="dinner", recipe=recipe.id))
 
 
 # ---------- ingredients ----------
@@ -454,10 +457,16 @@ def ingredient_save(ingredient_id):
     return _back(url_for("main.ingredients"))
 
 
-@bp.post("/ingredients/<int:ingredient_id>/archive")
-def ingredient_archive(ingredient_id):
+@bp.post("/ingredients/<int:ingredient_id>/delete")
+def ingredient_delete(ingredient_id):
+    """Delete an ingredient no recipe uses; one still in use is archived instead."""
+    from .models import ShoppingMark
     ing = db.session.get(Ingredient, ingredient_id) or abort(404)
-    ing.archived = True
+    if RecipeIngredient.query.filter_by(ingredient_id=ing.id).count():
+        ing.archived = True
+    else:
+        ShoppingMark.query.filter_by(ingredient_id=ing.id).delete()
+        db.session.delete(ing)
     db.session.commit()
     return _back(url_for("main.ingredients"))
 
@@ -529,7 +538,7 @@ def shopping_clear():
 def settings_save():
     form = request.form
     services.set_setting("repeat_days", str(max(_int(form.get("repeat_days"), 14) or 0, 0)))
-    services.set_setting("default_guests", str(max(_int(form.get("default_guests"), 0) or 0, 0)))
+    services.set_setting("default_portions", services.fmt_tenths(max(services.parse_tenths(form.get("default_portions")) or 20, 1)))
     if form.get("shopping_period") in dict(services.PERIODS):
         services.set_setting("shopping_period", form["shopping_period"])
     slots = [s for s in form.getlist("visible_slots") if s in SLOTS]
@@ -539,8 +548,6 @@ def settings_save():
     sections = [s.strip() for s in (form.get("sections") or "").splitlines() if s.strip()]
     if sections:
         services.set_setting("sections", ",".join(sections))
-    eaters = [s for s in form.getlist("default_eaters") if s in ("left", "right")]
-    services.set_setting("default_eaters", ",".join(eaters))
     services.set_setting("show_macros", "1" if form.get("show_macros") else "0")
     db.session.commit()
     return _back(url_for("main.index"))

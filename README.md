@@ -47,6 +47,7 @@ Tests: `.venv/bin/pytest -q`.
 | Variable | Default | Meaning |
 |---|---|---|
 | `DATABASE_PATH` | `instance/food.db` | SQLite file |
+| `PHOTO_DIR` | `photos/` next to the database | recipe photos (in the container `/data/photos`, on the same volume) |
 | `IDENTITY_HEADER` | `X-Forwarded-Email` | header carrying the signed-in email (production: `X-Auth-Request-Email`) |
 | `MOCK_AUTH_EMAIL` | empty | stand-in identity when no proxy is present (local development) |
 | `FOOD_USER1_EMAIL` / `FOOD_USER1_NAME` | `user1@example.com` / `Лёня` | first user |

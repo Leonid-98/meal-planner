@@ -34,6 +34,10 @@ def create_app(config=None):
     app.config["MOCK_AUTH_EMAIL"] = os.environ.get("MOCK_AUTH_EMAIL", "")
     app.config["USERS"] = users_from_env()
     app.config["SEED_INGREDIENTS"] = True
+    # Recipe photos live next to the database (/data/photos in production),
+    # so the same volume and backup cover them.
+    app.config["PHOTO_DIR"] = os.environ.get("PHOTO_DIR", os.path.join(os.path.dirname(db_path), "photos"))
+    app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
     if config:
         app.config.update(config)
 
@@ -62,6 +66,7 @@ def create_app(config=None):
     app.jinja_env.filters["num"] = services.fmt_int
     app.jinja_env.filters["dlong"] = services.fmt_long
     app.jinja_env.filters["dshort"] = services.fmt_short
+    app.jinja_env.filters["dnum"] = lambda d: f"{d:%d.%m}"
     app.jinja_env.filters["since"] = services.fmt_since
     app.jinja_env.globals.update(
         APP_VERSION=APP_VERSION,
@@ -70,12 +75,14 @@ def create_app(config=None):
         DAY_SHORT=services.DAY_SHORT, PERIODS=services.PERIODS,
         setting=services.get_setting,
         totals_of=services.recipe_totals, kcal_of=services.entry_kcal,
+        photo_url=services.photo_url, hue_of=services.hue_of, macro_split=services.macro_split,
     )
 
     @app.context_processor
     def inject_common():
         from .models import Tag, User
         return {
+            "dlg": request.args.get("dlg"),
             "all_users": User.query.order_by(User.side).all(),
             "all_tags": Tag.query.order_by(Tag.sort_order, Tag.id).all(),
         }
@@ -102,7 +109,18 @@ def create_app(config=None):
 
 def _migrate():
     """create_all() never alters existing tables — evolve databases created
-    by earlier releases here (idempotent, keyed on PRAGMA table_info)."""
+    by earlier releases here (idempotent, keyed on the schema)."""
+    from sqlalchemy import text
+
+    tables = {row[0] for row in db.session.execute(text("SELECT name FROM sqlite_master WHERE type = 'table'"))}
+    # Per-person servings were dropped in favour of one portions number per
+    # entry: fold what people had into that number, then remove the table.
+    if "meal_servings" in tables:
+        db.session.execute(text(
+            "UPDATE meal_entries SET guest_portions_tenths = guest_portions_tenths + COALESCE("
+            "(SELECT SUM(portions_tenths) FROM meal_servings WHERE meal_servings.entry_id = meal_entries.id), 0)"))
+        db.session.execute(text("UPDATE meal_entries SET guest_portions_tenths = 10 WHERE guest_portions_tenths <= 0"))
+        db.session.execute(text("DROP TABLE meal_servings"))
     db.session.commit()
 
 

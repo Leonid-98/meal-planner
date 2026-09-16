@@ -3,17 +3,26 @@
 {% set section = "ingredients" %}
 {% block title %}Меню — ингредиенты{% endblock %}
 {% block content %}
-<form class="toolbar" method="get" action="{{ url_for('main.ingredients') }}">
-  <input type="hidden" name="category" value="{{ category }}">
-  <input class="in search" name="q" value="{{ q }}" placeholder="Найти ингредиент…">
-  <div class="chips">
-    <a class="tagchip filter {% if not category %}on{% endif %}" href="{{ url_for('main.ingredients', q=q) }}">Все</a>
-    {% for s in sections %}<a class="tagchip filter {% if category == s %}on{% endif %}" href="{{ url_for('main.ingredients', q=q, category=s) }}">{{ s|lower }}</a>{% endfor %}
-  </div>
+{% set only_missing = request.args.get('missing') == '1' %}
+<div class="toolbar compact">
+  <button class="icon-btn sq {% if q %}on{% endif %}" type="button" data-toggle="#ing-search" aria-label="Поиск">{{ icon("search") }}</button>
+  <button class="icon-btn sq {% if category or only_missing %}on{% endif %}" type="button" data-toggle="#ing-filter" aria-label="Фильтр">{{ icon("filter") }}{% if category or only_missing %}<i class="dot-on"></i>{% endif %}</button>
+  {% if q %}<a class="tagchip filter on" href="{{ url_for('main.ingredients', category=category, missing=('1' if only_missing else '')) }}">«{{ q }}» {{ icon("x") }}</a>{% endif %}
+  {% if category %}<a class="tagchip filter on" href="{{ url_for('main.ingredients', q=q, missing=('1' if only_missing else '')) }}">{{ category }} {{ icon("x") }}</a>{% endif %}
+  {% if only_missing %}<a class="tagchip filter on" href="{{ url_for('main.ingredients', q=q, category=category) }}">без КБЖУ {{ icon("x") }}</a>{% endif %}
   <span class="spacer"></span>
-  {% if missing_total %}<a class="badge warn" href="{{ url_for('main.ingredients', missing=1) }}">{{ missing_total }} без КБЖУ</a>{% endif %}
-  <a class="btn primary" href="{{ url_for('main.ingredients', q=q, category=category, new=1) }}">＋ Новый ингредиент</a>
+  <a class="btn primary" href="{{ url_for('main.ingredients', q=q, category=category, new=1) }}">Новый ингредиент</a>
+</div>
+<form id="ing-search" class="line panel hidden" method="get" action="{{ url_for('main.ingredients') }}">
+  <input type="hidden" name="category" value="{{ category }}">
+  {% if only_missing %}<input type="hidden" name="missing" value="1">{% endif %}
+  <input class="in grow" name="q" value="{{ q }}" placeholder="Найти ингредиент…" autofocus>
 </form>
+<div id="ing-filter" class="chips panel hidden">
+  {% for s in sections %}<a class="tagchip filter {% if category == s %}on{% endif %}" href="{{ url_for('main.ingredients', q=q, missing=('1' if only_missing else ''), category=('' if category == s else s)) }}">{{ s }}</a>{% endfor %}
+  <span class="sep-v"></span>
+  <a class="tagchip filter {% if only_missing %}on{% endif %}" href="{{ url_for('main.ingredients', q=q, category=category, missing=('' if only_missing else '1')) }}">без КБЖУ{% if missing_total %} · {{ missing_total }}{% endif %}</a>
+</div>
 {% macro ing_fields(ing, id) %}
   <td><input class="in" name="name" value="{{ ing.name if ing else '' }}" form="{{ id }}" required></td>
   <td><select class="in" name="category" form="{{ id }}">{% for s in sections %}<option value="{{ s }}" {% if (ing and ing.category == s) or (not ing and category == s) %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></td>
@@ -44,12 +53,12 @@
         <td class="num muted">{{ usage.get(ing.id, 0) }}</td>
         <td class="actions"><form id="ing-{{ ing.id }}" method="post" action="{{ url_for('main.ingredient_save', ingredient_id=ing.id) }}"><input type="hidden" name="next" value="{{ url_for('main.ingredients', q=q, category=category) }}"><button class="btn primary small">Сохранить</button></form>
           <a class="btn small" href="{{ url_for('main.ingredients', q=q, category=category) }}">Отмена</a>
-          {% if not usage.get(ing.id) %}<form method="post" action="{{ url_for('main.ingredient_archive', ingredient_id=ing.id) }}"><input type="hidden" name="next" value="{{ url_for('main.ingredients', q=q, category=category) }}"><button class="x" aria-label="Удалить">{{ icon("trash") }}</button></form>{% endif %}</td>
+          {% if not usage.get(ing.id) %}<form method="post" action="{{ url_for('main.ingredient_delete', ingredient_id=ing.id) }}" hx-confirm="Удалить «{{ ing.name }}»?"><input type="hidden" name="next" value="{{ url_for('main.ingredients', q=q, category=category) }}"><button class="x" aria-label="Удалить">{{ icon("trash") }}</button></form>{% endif %}</td>
       </tr>
       {% else %}
       <tr>
         <td class="strong">{{ ing.name }}</td>
-        <td><span class="tagchip">{{ ing.category|lower }}</span></td>
+        <td><span class="tagchip">{{ ing.category }}</span></td>
         <td class="num">{% if ing.has_macros %}{{ ing.kcal_100 }}{% else %}<span class="badge warn">нет</span>{% endif %}</td>
         <td class="num">{{ ing.protein_100_dg|tenths if ing.protein_100_dg is not none else '—' }}</td>
         <td class="num">{{ ing.fat_100_dg|tenths if ing.fat_100_dg is not none else '—' }}</td>

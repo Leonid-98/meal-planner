@@ -93,19 +93,17 @@ def test_calendar_helpers():
 
 def test_leftover_scales_shopping_but_is_not_listed_twice(app):
     with app.app_context():
-        users = User.query.order_by(User.side).all()
         chicken = ing("Курица", kcal=110)
         onion = ing("Лук", unit="pcs", piece=110)
         salt = ing("Соль", unit="tsp", staple=True)
         r = recipe("Курица", 4, [(chicken, 6000, "g"), (onion, 10, "pcs"), (salt, 10, "tsp")])
         d = date(2026, 9, 7)
-        entry = services.create_entry(d, "dinner", recipe=r, servings={users[0].id: 15, users[1].id: 10},
-                                      guests_tenths=0, leftover_slot="lunch")
+        entry = services.create_entry(d, "dinner", recipe=r, portions_tenths=25, leftover_slot="lunch")
         db.session.commit()
         assert len(entry.children) == 1
         child = entry.children[0]
         assert child.date == date(2026, 9, 8) and child.slot == "lunch" and child.is_leftover
-        assert services.total_portions_tenths(entry) == 15 + 10 + 15 + 10  # child copies servings
+        assert services.total_portions_tenths(entry) == 25 + 25  # the leftover copies the portions
 
         data = services.shopping_items(d, date(2026, 9, 13), d)
         names = {i["ingredient"].name: i for s in data["sections"] for i in s["items"]}
@@ -123,8 +121,8 @@ def test_shopping_marks_expire_with_their_period(app):
     with app.app_context():
         chicken = ing("Курица")
         r = recipe("Курица", 2, [(chicken, 4000, "g")])
-        services.create_entry(date(2026, 9, 11), "dinner", recipe=r, servings={})
-        services.create_entry(date(2026, 9, 16), "dinner", recipe=r, servings={})
+        services.create_entry(date(2026, 9, 11), "dinner", recipe=r)
+        services.create_entry(date(2026, 9, 16), "dinner", recipe=r)
         services.set_mark(chicken.id, "bought", date(2026, 9, 13))
         db.session.commit()
         today = date(2026, 9, 11)
@@ -145,9 +143,9 @@ def test_fill_week_respects_rules(app):
         recent = recipe("Недавнее", 2, [(flour, 100, "g")])
         dates = services.week_dates(2026, 37)
         # cooked 5 days before the week → excluded by the 14-day rule
-        services.create_entry(dates[0].replace(day=2), "dinner", recipe=recent, servings={})
+        services.create_entry(dates[0].replace(day=2), "dinner", recipe=recent)
         # Monday dinner already planned → untouched with only_empty
-        services.create_entry(dates[0], "dinner", recipe=slow, servings={})
+        services.create_entry(dates[0], "dinner", recipe=slow)
         db.session.commit()
 
         proposals = services.fill_week(dates, ["dinner"], True, 14, "быстро", True, seed=1)
@@ -168,7 +166,7 @@ def test_fill_week_respects_rules(app):
         encoded = [services.encode_proposal(p) for p in proposals]
         assert services.decode_proposals(encoded) == proposals
 
-        created = services.accept_proposals(proposals, User.query.all(), 0)
+        created = services.accept_proposals(proposals, 20)
         db.session.commit()
         assert created == len(proposals)
         leftovers = MealEntry.query.filter(MealEntry.leftover_of_id.isnot(None)).all()
@@ -200,10 +198,9 @@ def test_fill_all_replaces_planned_cells_on_accept(app):
         b = recipe("Б", 2, [(flour, 100, "g")])
         c = recipe("В", 2, [(flour, 100, "g")])
         dates = services.week_dates(2026, 37)[:2]
-        users = User.query.all()
         # Monday dinner А with its leftover on Tuesday lunch; Tuesday dinner Б
-        services.create_entry(dates[0], "dinner", recipe=a, servings={users[0].id: 10}, leftover_slot="lunch")
-        services.create_entry(dates[1], "dinner", recipe=b, servings={users[0].id: 10})
+        services.create_entry(dates[0], "dinner", recipe=a, leftover_slot="lunch")
+        services.create_entry(dates[1], "dinner", recipe=b)
         db.session.commit()
 
         # only_empty: both dinners are taken → nothing proposed
@@ -214,9 +211,41 @@ def test_fill_all_replaces_planned_cells_on_accept(app):
         assert {(p["date"], p["slot"]) for p in proposals} == {(dates[0], "dinner"), (dates[1], "dinner")}
         assert {p["recipe"].name for p in proposals} <= {"А", "Б", "В"}
 
-        services.accept_proposals(proposals, users, 0, replace=True)
+        services.accept_proposals(proposals, 20, replace=True)
         db.session.commit()
         entries = MealEntry.query.order_by(MealEntry.date, MealEntry.slot).all()
         # old dinners gone, А's Tuesday leftover went with its cook entry, two new dinners
         assert [(e.date, e.slot) for e in entries] == [(dates[0], "dinner"), (dates[1], "dinner")]
         assert all(e.leftover_of_id is None for e in entries)
+
+
+def test_migrate_folds_old_servings(tmp_path, monkeypatch):
+    import sqlite3
+    from app import create_app
+    from app.models import MealEntry
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.executescript("""
+        CREATE TABLE meal_entries (id INTEGER PRIMARY KEY, date DATE NOT NULL, slot VARCHAR NOT NULL,
+            recipe_id INTEGER, free_text VARCHAR, leftover_of_id INTEGER,
+            guest_portions_tenths INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE meal_servings (entry_id INTEGER, user_id INTEGER, portions_tenths INTEGER NOT NULL);
+        INSERT INTO meal_entries (id, date, slot, free_text, guest_portions_tenths) VALUES (1, '2026-09-10', 'dinner', 'a', 20);
+        INSERT INTO meal_entries (id, date, slot, free_text, guest_portions_tenths) VALUES (2, '2026-09-11', 'dinner', 'b', 0);
+        INSERT INTO meal_servings VALUES (1, 1, 15), (1, 2, 10);
+    """)
+    con.commit(); con.close()
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{path}", "SEED_INGREDIENTS": False,
+                      "USERS": [{"email": "a@x", "name": "A", "side": "left"}, {"email": "b@x", "name": "B", "side": "right"}]})
+    with app.app_context():
+        assert db.session.get(MealEntry, 1).portions_tenths == 45  # 2 guests + 1.5 + 1
+        assert db.session.get(MealEntry, 2).portions_tenths == 10  # nothing recorded → 1 portion
+        assert "meal_servings" not in {r[0] for r in db.session.execute(db.text("SELECT name FROM sqlite_master"))}
+
+
+def test_macro_split_by_calories():
+    assert services.macro_split({"carbs": 50, "fat": 10, "protein": 25}) == {"carbs": 51, "fat": 23, "protein": 26}
+    assert services.macro_split({"carbs": 0, "fat": 0, "protein": 0}) == {"carbs": 0, "fat": 0, "protein": 0}
+    s = services.macro_split({"carbs": 1, "fat": 1, "protein": 1})
+    assert sum(s.values()) == 100

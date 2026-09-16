@@ -1,12 +1,16 @@
 """Pure-ish business logic: units and macros, calendar helpers, shopping
 aggregation, the week randomizer. Routes stay thin."""
 import math
+import os
 import random
+import zlib
+
+from flask import current_app, url_for
 from datetime import date, timedelta
 
 from . import db
 from .models import (
-    DEFAULT_SECTIONS, SLOTS, UNIT_LABEL, Ingredient, MealEntry, MealServing,
+    DEFAULT_SECTIONS, SLOTS, UNIT_LABEL, Ingredient, MealEntry,
     Recipe, RecipeIngredient, Setting, ShoppingExtra, ShoppingMark, Tag, User,
 )
 
@@ -20,14 +24,13 @@ DEFAULT_TAGS = ["быстро", "будни", "выходные", "вегета�
 
 SETTING_DEFAULTS = {
     "repeat_days": "14",
-    "default_guests": "0",
+    "default_portions": "2",
     "shopping_period": "days3",
     "visible_slots": "breakfast,lunch,dinner",
     "round_grams": "50",
     "weekday_tag": "быстро",
     "two_days_tag": "на два дня",
     "sections": ",".join(DEFAULT_SECTIONS),
-    "default_eaters": "left,right",
     "show_macros": "0",
 }
 
@@ -66,9 +69,8 @@ def sections():
     return [s.strip() for s in get_setting("sections").split(",") if s.strip()]
 
 
-def default_eaters():
-    sides = get_setting("default_eaters").split(",")
-    return User.query.filter(User.side.in_(sides)).order_by(User.side).all()
+def default_portions_tenths():
+    return max(parse_tenths(get_setting("default_portions")) or 20, 1)
 
 
 def ensure_tags():
@@ -195,6 +197,16 @@ def entry_kcal(entry):
     return totals["per_portion"]["kcal"] if totals["has_data"] else None
 
 
+def macro_split(per):
+    """Share of calories from carbs, fat and protein, in percent (sums to 100)."""
+    c, f, p = per["carbs"] * 4, per["fat"] * 9, per["protein"] * 4
+    total = c + f + p
+    if total <= 0:
+        return {"carbs": 0, "fat": 0, "protein": 0}
+    pc, pf = round(c * 100 / total), round(f * 100 / total)
+    return {"carbs": pc, "fat": pf, "protein": 100 - pc - pf}
+
+
 def scaled_qty(ri, factor):
     return int(round(ri.qty_tenths * factor))
 
@@ -217,6 +229,10 @@ def fmt_range(d1, d2):
     if d1.month == d2.month:
         return f"{d1.day} — {d2.day} {MONTH_GEN[d2.month - 1]}"
     return f"{d1.day} {MONTH_GEN[d1.month - 1]} — {d2.day} {MONTH_GEN[d2.month - 1]}"
+
+
+def fmt_range_num(d1, d2):
+    return f"{d1:%d.%m} – {d2:%d.%m}"
 
 
 def fmt_long(d):
@@ -253,55 +269,27 @@ def entries_for(dates):
     return by_cell
 
 
-def servings_map(entry):
-    return {s.user_id: s.portions_tenths for s in entry.servings}
-
-
-def own_portions_tenths(entry):
-    return sum(s.portions_tenths for s in entry.servings) + entry.guest_portions_tenths
-
-
 def total_portions_tenths(entry):
-    """Portions a cook entry must produce: its own eaters + guests + every
-    leftover entry that eats from it."""
-    return own_portions_tenths(entry) + sum(own_portions_tenths(c) for c in entry.children)
+    """Portions a cook entry must produce: its own plus every leftover entry
+    that eats from it."""
+    return entry.portions_tenths + sum(c.portions_tenths for c in entry.children)
 
 
-def create_entry(d, slot, recipe=None, free_text=None, servings=None,
-                 guests_tenths=0, leftover_slot=None):
+def create_entry(d, slot, recipe=None, free_text=None, portions_tenths=None, leftover_slot=None):
     entry = MealEntry(date=d, slot=slot, recipe=recipe, free_text=free_text,
-                      guest_portions_tenths=guests_tenths)
-    for user_id, tenths in (servings or {}).items():
-        if tenths > 0:
-            entry.servings.append(MealServing(user_id=user_id, portions_tenths=tenths))
+                      portions_tenths=portions_tenths or default_portions_tenths())
     db.session.add(entry)
     if leftover_slot and recipe is not None:
-        add_leftover(entry, leftover_slot, servings)
+        add_leftover(entry, leftover_slot)
     db.session.flush()
     return entry
 
 
-def add_leftover(entry, slot, servings=None):
-    child = MealEntry(date=entry.date + timedelta(days=1), slot=slot,
-                      recipe=entry.recipe, parent=entry)
-    for user_id, tenths in (servings or servings_map(entry)).items():
-        if tenths > 0:
-            child.servings.append(MealServing(user_id=user_id, portions_tenths=tenths))
+def add_leftover(entry, slot, portions_tenths=None):
+    child = MealEntry(date=entry.date + timedelta(days=1), slot=slot, recipe=entry.recipe,
+                      parent=entry, portions_tenths=portions_tenths or entry.portions_tenths)
     db.session.add(child)
     return child
-
-
-def set_servings(entry, servings, guests_tenths):
-    existing = {s.user_id: s for s in entry.servings}
-    for user_id, tenths in servings.items():
-        if tenths > 0:
-            if user_id in existing:
-                existing[user_id].portions_tenths = tenths
-            else:
-                entry.servings.append(MealServing(user_id=user_id, portions_tenths=tenths))
-        elif user_id in existing:
-            db.session.delete(existing[user_id])
-    entry.guest_portions_tenths = guests_tenths
 
 
 def last_cooked(recipe, ref):
@@ -519,8 +507,7 @@ def reroll(proposals, dates, key, repeat_days, weekday_tag, allow_two_days, seed
     return sorted(kept + fresh, key=lambda p: (p["date"], SLOTS.index(p["slot"])))
 
 
-def accept_proposals(proposals, eaters, guests_tenths, replace=False):
-    servings = {u.id: 10 for u in eaters}
+def accept_proposals(proposals, portions_tenths, replace=False):
     parents = {}
     created = 0
     if replace and proposals:
@@ -532,8 +519,7 @@ def accept_proposals(proposals, eaters, guests_tenths, replace=False):
         db.session.flush()
     for p in sorted(proposals, key=lambda p: (p["leftover_of"] is not None, p["date"])):
         if p["leftover_of"] is None:
-            entry = create_entry(p["date"], p["slot"], recipe=p["recipe"], servings=servings,
-                                 guests_tenths=guests_tenths)
+            entry = create_entry(p["date"], p["slot"], recipe=p["recipe"], portions_tenths=portions_tenths)
             parents[(p["date"], p["slot"])] = entry
             created += 1
         else:
@@ -543,9 +529,57 @@ def accept_proposals(proposals, eaters, guests_tenths, replace=False):
                                                     recipe_id=p["recipe"].id, leftover_of_id=None).first())
             if parent is None:
                 continue
-            add_leftover(parent, p["slot"], servings)
+            add_leftover(parent, p["slot"], portions_tenths)
             created += 1
     return created
+
+
+# ---------- recipe photos ----------
+
+IMAGE_SIGNATURES = [(b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"),
+                    (b"RIFF", "image/webp"), (b"GIF8", "image/gif")]
+
+
+def photo_path(recipe_id):
+    return os.path.join(current_app.config["PHOTO_DIR"], f"{int(recipe_id)}.img")
+
+
+def sniff_image(data):
+    """Media type from the file's first bytes, or None when it is not an image."""
+    for magic, mime in IMAGE_SIGNATURES:
+        if data.startswith(magic):
+            return mime
+    return None
+
+
+def save_photo(recipe_id, data):
+    if sniff_image(data) is None:
+        return False
+    os.makedirs(current_app.config["PHOTO_DIR"], exist_ok=True)
+    with open(photo_path(recipe_id), "wb") as f:
+        f.write(data)
+    return True
+
+
+def remove_photo(recipe_id):
+    try:
+        os.remove(photo_path(recipe_id))
+    except FileNotFoundError:
+        pass
+
+
+def photo_url(recipe):
+    """URL of the recipe's photo (cache-busted by file time), or None."""
+    try:
+        stamp = int(os.stat(photo_path(recipe.id)).st_mtime)
+    except FileNotFoundError:
+        return None
+    return url_for("main.recipe_photo", recipe_id=recipe.id, v=stamp)
+
+
+def hue_of(text):
+    """Stable hue for a placeholder tint, derived from the name."""
+    return zlib.crc32((text or "").encode("utf-8")) % 360
 
 
 # ---------- ingredients ----------

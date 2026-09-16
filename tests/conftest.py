@@ -12,6 +12,7 @@ def app(tmp_path, monkeypatch):
     app = create_app({
         "TESTING": True,
         "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'test.db'}",
+        "PHOTO_DIR": str(tmp_path / "photos"),
         "IDENTITY_HEADER": "X-Forwarded-Email",
         "MOCK_AUTH_EMAIL": "",
         "USERS": [

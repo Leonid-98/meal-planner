@@ -33,18 +33,11 @@
 
 <dialog class="modal" id="dlg-settings" aria-label="Настройки">
   <div class="dlg-head"><h2>Настройки</h2><button class="dlg-close" data-close aria-label="Закрыть">✕</button></div>
+  {% set qs_close = request.args.to_dict() %}{% set _ = qs_close.pop('dlg', None) %}
+  {% set qs_open = request.args.to_dict() %}{% set _ = qs_open.update({'dlg': 'settings'}) %}
   <form method="post" action="{{ url_for('main.settings_save') }}" class="settings-grid">
-    <input type="hidden" name="next" value="{{ request.path }}">
+    <input type="hidden" name="next" value="{{ request.path }}{% if qs_close %}?{{ qs_close|urlencode }}{% endif %}">
     <div class="stack">
-      <section class="stack sm">
-        <h4>Кто ест по умолчанию</h4>
-        {% set eaters = setting("default_eaters").split(",") %}
-        {% for u in all_users %}
-        <label class="line"><i class="av lg {{ 'p1' if u.side == 'left' else 'p2' }}">{{ u.initial }}</i><span class="grow">{{ u.display_name }}</span>
-          <input type="checkbox" class="cbx" name="default_eaters" value="{{ u.side }}" {% if u.side in eaters %}checked{% endif %}></label>
-        {% endfor %}
-        <label class="line"><i class="av lg g">{{ icon("users") }}</i><span class="grow">Гости</span><input class="in num" name="default_guests" value="{{ setting('default_guests') }}"></label>
-      </section>
       <section class="stack sm">
         <h4>Приёмы пищи в календаре</h4>
         {% set vis = setting("visible_slots").split(",") %}
@@ -54,6 +47,7 @@
       </section>
       <section class="stack sm">
         <h4>Планирование</h4>
+        <label class="line"><span class="grow">Порций по умолчанию</span><input class="in num" name="default_portions" value="{{ setting('default_portions') }}" inputmode="decimal"></label>
         <label class="line"><span class="grow">Не повторять блюда, дней</span><input class="in num" name="repeat_days" value="{{ setting('repeat_days') }}"></label>
         <label class="line"><span class="grow">Ужин в будни — тег</span><input class="in" style="width: 130px" name="weekday_tag" value="{{ setting('weekday_tag') }}"></label>
         <label class="line"><span class="grow">Б/Ж/У в календаре</span><input type="checkbox" class="cbx" name="show_macros" {% if setting('show_macros') == '1' %}checked{% endif %}></label>
@@ -69,7 +63,7 @@
       <section class="stack sm">
         <h4>Теги</h4>
         <div class="chips">
-          {% for t in all_tags %}<span class="tagchip filter">{{ t.name }} <button class="x" formaction="{{ url_for('main.tag_delete', tag_id=t.id) }}" formnovalidate aria-label="Удалить тег">{{ icon("x") }}</button></span>{% endfor %}
+          {% for t in all_tags %}<span class="tagchip filter">{{ t.name }} <button class="x" formaction="{{ url_for('main.tag_delete', tag_id=t.id) }}" formnovalidate hx-confirm="Удалить тег «{{ t.name }}»?" aria-label="Удалить тег">{{ icon("x") }}</button></span>{% endfor %}
         </div>
         <div class="line"><input class="in grow" name="name" placeholder="новый тег" form="tag-add-form"><button class="btn small" form="tag-add-form">{{ icon("plus") }}</button></div>
       </section>
@@ -80,7 +74,7 @@
     </div>
     <div class="dlg-foot"><button class="btn primary">Сохранить</button></div>
   </form>
-  <form id="tag-add-form" method="post" action="{{ url_for('main.tag_add') }}"><input type="hidden" name="next" value="{{ request.path }}?dlg=settings"></form>
+  <form id="tag-add-form" method="post" action="{{ url_for('main.tag_add') }}"><input type="hidden" name="next" value="{{ request.path }}?{{ qs_open|urlencode }}"></form>
 </dialog>
 
 <dialog class="modal narrow" id="dlg-user" aria-label="Личные настройки">
@@ -107,6 +101,7 @@
   <a class="{% if section == 'today' %}current{% endif %}" href="{{ url_for('main.day_view', iso='today') }}">{{ icon("sun", "i xl") }} Сегодня</a>
   <a class="{% if section == 'week' %}current{% endif %}" href="{{ url_for('main.index') }}">{{ icon("cal", "i xl") }} Неделя</a>
   <a class="{% if section == 'recipes' %}current{% endif %}" href="{{ url_for('main.recipes') }}">{{ icon("book", "i xl") }} Рецепты</a>
+  <a class="{% if section == 'ingredients' %}current{% endif %}" href="{{ url_for('main.ingredients') }}">{{ icon("list", "i xl") }} Продукты</a>
   <a class="{% if section == 'shopping' %}current{% endif %}" href="{{ url_for('main.shopping') }}">{{ icon("cart", "i xl") }} Покупки</a>
 </nav>
 </div>
