@@ -41,6 +41,7 @@ def create_app(config=None):
     # the API refuses everyone.
     app.config["API_TOKEN_FILE"] = os.environ.get("API_TOKEN_FILE", os.path.join(os.path.dirname(db_path), "api-token"))
     app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
+    app.json.ensure_ascii = False  # Cyrillic as is, not as \u escapes
     if config:
         app.config.update(config)
 

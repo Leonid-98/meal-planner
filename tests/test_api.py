@@ -249,6 +249,13 @@ def test_errors_are_json(call, client):
     assert client.get("/nope").mimetype == "text/html"  # the web UI keeps its own error pages
 
 
+def test_cyrillic_is_sent_as_plain_utf8(call, client):
+    auth = {"Authorization": f"Bearer {TOKEN}"}
+    for path in ("/recipes", "/tags", "/openapi.json"):
+        body = client.get(api.PREFIX + path, headers=auth).data
+        assert "суп".encode() in body and b"\\u04" not in body
+
+
 def test_openapi_describes_every_route_and_real_responses(app, call):
     doc = call("GET", "/openapi.json")
     listed = {(m.upper(), re.sub(r"{\w+}", "{}", p)) for p, ops in doc["paths"].items() for m in ops}
