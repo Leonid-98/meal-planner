@@ -37,6 +37,9 @@ def create_app(config=None):
     # Recipe photos live next to the database (/data/photos in production),
     # so the same volume and backup cover them.
     app.config["PHOTO_DIR"] = os.environ.get("PHOTO_DIR", os.path.join(os.path.dirname(db_path), "photos"))
+    # The token for /api, on the same volume. No file (or an empty one) means
+    # the API refuses everyone.
+    app.config["API_TOKEN_FILE"] = os.environ.get("API_TOKEN_FILE", os.path.join(os.path.dirname(db_path), "api-token"))
     app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
     if config:
         app.config.update(config)
@@ -44,7 +47,7 @@ def create_app(config=None):
     db.init_app(app)
 
     from . import models  # noqa: F401  (register models before create_all)
-    from . import i18n, services
+    from . import api, i18n, services
     from .routes import bp
 
     with app.app_context():
@@ -59,6 +62,7 @@ def create_app(config=None):
         _seed(app)
 
     app.register_blueprint(bp)
+    api.init_app(app)
 
     app.jinja_env.filters["qty"] = services.fmt_qty
     app.jinja_env.filters["tenths"] = services.fmt_tenths
@@ -93,12 +97,17 @@ def create_app(config=None):
     def identify():
         from .models import User
 
+        g.today = services.today()
+        if api.is_api_path(request.path):
+            # The proxy lets /api through without Google sign-in, so the
+            # identity header means nothing there: only a token counts.
+            return api.authenticate()
+
         header = app.config["IDENTITY_HEADER"]
         email = (request.headers.get(header) or app.config["MOCK_AUTH_EMAIL"] or "").strip().lower()
         g.user = None
         if email:
             g.user = User.query.filter(func.lower(User.email) == email).first()
-        g.today = services.today()
 
     @app.cli.command("seed-demo")
     def seed_demo():

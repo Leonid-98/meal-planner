@@ -205,10 +205,7 @@ def entry_copy(entry_id):
 @bp.post("/entries/<int:entry_id>/move")
 def entry_move(entry_id):
     entry = db.session.get(MealEntry, entry_id) or abort(404)
-    days = 1 if request.form.get("dir") != "prev" else -1
-    entry.date += timedelta(days=days)
-    for child in entry.children:
-        child.date += timedelta(days=days)
+    services.shift_entry(entry, 1 if request.form.get("dir") != "prev" else -1)
     db.session.commit()
     return _back(_week_url(entry.date))
 
@@ -308,16 +305,7 @@ def recipe_save(recipe_id):
 
 @bp.post("/recipes/<int:recipe_id>/delete")
 def recipe_delete(recipe_id):
-    """Delete the recipe. Days that had it planned keep the dish name as a
-    free-text entry, so past weeks stay readable and the shopping list
-    stops counting it."""
-    recipe = db.session.get(Recipe, recipe_id) or abort(404)
-    for entry in MealEntry.query.filter_by(recipe_id=recipe.id).all():
-        entry.recipe = None
-        entry.free_text = recipe.name
-    db.session.delete(recipe)
-    db.session.commit()
-    services.remove_photo(recipe_id)
+    services.delete_recipe(db.session.get(Recipe, recipe_id) or abort(404))
     return redirect(url_for("main.recipes"))
 
 
@@ -363,15 +351,9 @@ def recipe_line_add(recipe_id):
         ing = Ingredient(name=name)
         _apply_ingredient_form(ing)
         db.session.add(ing)
-    _append_line(recipe, ing, qty, unit)
+    services.append_line(recipe, ing, qty, unit)
     db.session.commit()
     return redirect(url_for("main.recipe_edit", recipe_id=recipe.id))
-
-
-def _append_line(recipe, ing, qty_tenths, unit):
-    order = max([ri.sort_order for ri in recipe.ingredients], default=-1) + 1
-    recipe.ingredients.append(RecipeIngredient(ingredient=ing, qty_tenths=qty_tenths,
-                                               unit=unit, sort_order=order))
 
 
 @bp.post("/recipes/<int:recipe_id>/ingredients/<int:line_id>")
@@ -460,14 +442,7 @@ def ingredient_save(ingredient_id):
 
 @bp.post("/ingredients/<int:ingredient_id>/delete")
 def ingredient_delete(ingredient_id):
-    """Delete an ingredient no recipe uses; one still in use is archived instead."""
-    from .models import ShoppingMark
-    ing = db.session.get(Ingredient, ingredient_id) or abort(404)
-    if RecipeIngredient.query.filter_by(ingredient_id=ing.id).count():
-        ing.archived = True
-    else:
-        ShoppingMark.query.filter_by(ingredient_id=ing.id).delete()
-        db.session.delete(ing)
+    services.delete_ingredient(db.session.get(Ingredient, ingredient_id) or abort(404))
     db.session.commit()
     return _back(url_for("main.ingredients"))
 

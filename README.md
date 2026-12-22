@@ -14,8 +14,9 @@ User data (recipe names, tags, store sections, the seed ingredient library)
 is not translated. Code, comments and docs are in English.
 
 Stack and deployment mirror `budget-app`: Flask + SQLite + HTMX, an image on
-GHCR, Google sign-in via oauth2-proxy in front of Caddy. The app does no
-authentication of its own; it trusts the identity header set by the proxy.
+GHCR, Google sign-in via oauth2-proxy in front of Caddy. For the web UI the
+app does no authentication of its own; it trusts the identity header set by
+the proxy. The [API](#api) has its own token.
 
 ## Run locally
 
@@ -52,6 +53,7 @@ Tests: `.venv/bin/pytest -q`.
 |---|---|---|
 | `DATABASE_PATH` | `instance/food.db` | SQLite file |
 | `PHOTO_DIR` | `photos/` next to the database | recipe photos (in the container `/data/photos`, on the same volume) |
+| `API_TOKEN_FILE` | `api-token` next to the database | file with the API token; missing or empty = the API refuses everyone |
 | `IDENTITY_HEADER` | `X-Forwarded-Email` | header carrying the signed-in email (production: `X-Auth-Request-Email`) |
 | `MOCK_AUTH_EMAIL` | empty | stand-in identity when no proxy is present (local development) |
 | `FOOD_USER1_EMAIL` / `FOOD_USER1_NAME` | `user1@example.com` / `Лёня` | first user |
@@ -65,11 +67,61 @@ Tests: `.venv/bin/pytest -q`.
 - `app/services.py` — grams and macro math, calendar helpers, shopping list
   aggregation, the "fill the week" randomizer.
 - `app/routes.py` — all routes; plain forms, HTMX swaps the page.
+- `app/api.py` — the JSON API; `app/schema.py` — request validation and the
+  schemas published in its OpenAPI document.
 - `app/templates/` — one base template plus one page per section.
 - `design/` — the design mockup (screen sources and the assembly script).
 
 The schema is created with `db.create_all()`; migrations (Alembic) come
 before the first schema change in production, once the data is valuable.
+
+## API
+
+`/api/v1` does everything the web UI does, for scripts and LLMs. The full
+description is an OpenAPI 3.1 document at `/api/v1/openapi.json`: it is
+generated from the same declarations that validate the requests.
+
+There is one token, kept in a file on the server and not tied to a Google
+account. Every request needs it, the OpenAPI document included; identity
+headers are ignored under `/api`. To use it locally:
+
+```sh
+openssl rand -hex 32 > instance/api-token
+curl -H "Authorization: Bearer $(cat instance/api-token)" http://127.0.0.1:8000/api/v1/plan
+```
+
+The file is read on every request, so replacing it changes the token at once,
+without a restart.
+
+To let an LLM plan meals, give it the base URL, the token (as a secret of the
+tool that makes the requests, not in the prompt) and the OpenAPI document.
+The usual flow:
+
+1. `GET /recipes?sort=old` — what has not been eaten for a while.
+2. `GET /plan?from=…&to=…` — what is already planned.
+3. `POST /plan/entries` for single dishes, or `POST /plan/fill/preview` and
+   then `POST /plan/fill/accept` for a week. Accept also takes a list the
+   client made itself, including leftovers.
+4. `GET /shopping?from=…&to=…` — the resulting shopping list.
+
+New recipes go in with one `POST /recipes`, ingredients included. Unknown
+ingredient names are created, so search `GET /ingredients?q=…` first.
+
+| Web UI | API |
+|---|---|
+| week and day view | `GET /plan` |
+| add a dish, random dish | `POST /plan/entries`, `GET /recipes?random=true` |
+| portions, "to tomorrow", copy, delete | `PATCH`, `POST …/copy`, `DELETE /plan/entries/{id}` |
+| fill the week, another dish, accept | `POST /plan/fill/preview`, `/reroll`, `/accept` |
+| recipes: search, view for N portions, create, edit, delete | `/recipes`, `/recipes/{id}?portions=N` |
+| recipe lines and photo | `/recipes/{id}/ingredients`, `/recipes/{id}/photo` |
+| ingredient library | `/ingredients` |
+| shopping list, marks, own lines, clear bought | `/shopping`, `/shopping/marks/{id}`, `/shopping/extras`, `/shopping/clear-bought` |
+| shared settings, tags | `/settings`, `/tags` |
+| theme, accent, language | `/users/{id}` |
+
+`tests/test_e2e.py` starts the app and checks the API over HTTP; its header
+says how to run the same check against the live site.
 
 ## Deployment
 
@@ -81,3 +133,6 @@ the server over SSH. The server side (Compose service `food`, the
 Actions secret `DEPLOY_SSH_KEY` and variables `DEPLOY_KNOWN_HOSTS`,
 `DEPLOY_USER`, `DEPLOY_HOST` as budget-app. The GHCR package must be public:
 the server pulls the image without logging in.
+
+The API token is `/srv/homelab/food/data/api-token` on the server; see
+"API token for the meal planner" in the `homelab-infra` README.

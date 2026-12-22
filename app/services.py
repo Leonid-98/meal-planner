@@ -292,6 +292,13 @@ def add_leftover(entry, slot, portions_tenths=None):
     return child
 
 
+def shift_entry(entry, days):
+    """Move an entry; leftovers eaten from it keep their distance."""
+    entry.date += timedelta(days=days)
+    for child in entry.children:
+        child.date += timedelta(days=days)
+
+
 def last_cooked(recipe, ref):
     row = (MealEntry.query.filter(MealEntry.recipe_id == recipe.id,
                                   MealEntry.leftover_of_id.is_(None),
@@ -370,6 +377,7 @@ def shopping_items(d_from, d_to, ref):
         items.append({
             "ingredient": ing,
             "qty": _display_qty(ing, a["grams"], a["pieces"], step),
+            "grams": a["grams"], "pieces": a["pieces"],
             "state": marks.get(ing.id, "todo"),
             "dishes": [f"{fmt_short(d)} · {name}" for d, name in sorted(a["dishes"])],
         })
@@ -595,6 +603,39 @@ def recipe_usage():
     rows = (db.session.query(RecipeIngredient.ingredient_id, db.func.count(RecipeIngredient.id))
             .group_by(RecipeIngredient.ingredient_id).all())
     return {iid: n for iid, n in rows}
+
+
+def delete_ingredient(ing):
+    """Delete an ingredient no recipe uses; one still in use is archived
+    instead. Returns True when it was really deleted."""
+    if RecipeIngredient.query.filter_by(ingredient_id=ing.id).count():
+        ing.archived = True
+        return False
+    ShoppingMark.query.filter_by(ingredient_id=ing.id).delete()
+    db.session.delete(ing)
+    return True
+
+
+# ---------- recipes ----------
+
+def append_line(recipe, ing, qty_tenths, unit):
+    order = max([ri.sort_order for ri in recipe.ingredients], default=-1) + 1
+    line = RecipeIngredient(ingredient=ing, qty_tenths=qty_tenths, unit=unit, sort_order=order)
+    recipe.ingredients.append(line)
+    return line
+
+
+def delete_recipe(recipe):
+    """Delete the recipe. Days that had it planned keep the dish name as a
+    free-text entry, so past weeks stay readable and the shopping list
+    stops counting it. Commits, because the photo file goes last."""
+    recipe_id = recipe.id
+    for entry in MealEntry.query.filter_by(recipe_id=recipe_id).all():
+        entry.recipe = None
+        entry.free_text = recipe.name
+    db.session.delete(recipe)
+    db.session.commit()
+    remove_photo(recipe_id)
 
 
 # ---------- demo data ----------
