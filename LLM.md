@@ -67,9 +67,10 @@ api GET /ingredients
 api GET /tags
 ```
 
-`"per_portion": null` on a recipe means it has no usable ingredient data,
-usually because no ingredients were entered. It adds nothing to the shopping
-list, whatever `macros_complete` says.
+`"macros_complete": false` on a recipe means its numbers cannot be relied on:
+some ingredients have no calorie data, or no ingredients were entered at all
+(then `per_portion` is null and it adds nothing to the shopping list).
+`GET /recipes/{id}` shows which.
 
 ## Writing
 

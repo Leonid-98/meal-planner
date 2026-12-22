@@ -111,6 +111,16 @@ def test_recipe_round_trip(call, client):
     call("GET", url, status=404)
 
 
+def test_macros_complete_needs_ingredients_with_data(call):
+    recipe = call("POST", "/recipes", {"name": "Пусто"}, 201)
+    url = f"/recipes/{recipe['id']}"
+    assert recipe["macros_complete"] is False and recipe["per_portion"] is None
+    call("POST", url + "/ingredients", {"name": "Рис", "qty": 100, "unit": "g"}, 201)
+    assert call("GET", url)["macros_complete"] is True
+    call("POST", url + "/ingredients", {"name": "Без данных", "qty": 100, "unit": "g"}, 201)
+    assert call("GET", url)["macros_complete"] is False
+
+
 def test_failed_create_leaves_nothing_behind(call):
     call("POST", "/recipes", {"name": "Брак", "ingredients": [
         {"name": "Новинка", "qty": 1, "unit": "g"}, {"ingredient_id": 99999, "qty": 1, "unit": "g"}]}, 404)

@@ -214,7 +214,7 @@ def recipe_summary(recipe, last):
     return {"id": recipe.id, "name": recipe.name, "portions": recipe.portions,
             "prep_minutes": recipe.prep_minutes, "tags": [t.name for t in recipe.tags],
             "per_portion": _macros(totals["per_portion"]) if totals["has_data"] else None,
-            "macros_complete": totals["complete"],
+            "macros_complete": totals["has_data"] and totals["complete"],
             "last_cooked": last.isoformat() if last else None}
 
 
