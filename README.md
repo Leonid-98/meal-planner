@@ -93,7 +93,8 @@ curl -H "Authorization: Bearer $(cat instance/api-token)" http://127.0.0.1:8000/
 The file is read on every request, so replacing it changes the token at once,
 without a restart.
 
-To let an LLM plan meals, give it the base URL, the token (as a secret of the
+[LLM.md](LLM.md) is a short instruction to hand to an LLM: setup, rules and
+examples. To let an LLM plan meals, give it that file, the base URL, the token (as a secret of the
 tool that makes the requests, not in the prompt) and the OpenAPI document.
 The usual flow:
 
